@@ -1,7 +1,7 @@
 # Assignment 02 Dependencies
 
 # Core data processing
-polars>=1.0.0
+polars==1.35.2
 numpy>=1.24.0
 pyyaml>=6.0
 
@@ -15,7 +15,7 @@ nbconvert>=7.0.0
 ipykernel>=6.25.0
 
 # Data generation
-faker>=20.0.0
+faker==40.83.0
 
 # Optional
 altair>=5.0.0

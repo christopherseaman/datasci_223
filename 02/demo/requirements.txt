@@ -1,7 +1,8 @@
-PyYAML
-pandas
-polars
-faker
-altair
-pyarrow
-numpy
+polars==1.35.2
+numpy>=1.26,<3
+PyYAML>=6,<7
+Faker>=20,<41
+matplotlib>=3.9,<4
+ipykernel>=6,<8
+nbconvert>=7,<8
+jupytext>=1.17,<2

@@ -11,13 +11,26 @@ jupyter:
     name: python3
 ---
 
-# Demo 2a: Brittle Patient Data Cleaning (BEFORE defensive programming)
+# Demo 2a. Inspect what the unchecked report accepts
 
-This notebook loads patient intake data and calculates BMI. It works fine with clean data but **fails silently or cryptically** when data is messy.
-
-**Your task:** Run this notebook with different data files and observe failures, then add defensive programming guardrails.
+Maya needs to decide which batches can feed the follow-up report. Run all cells. Which file stops at the BMI calculation, and which file yields a result you would send back to the source team?
 
 ---
+
+## Standalone setup
+
+```python
+%pip install -q pandas
+from pathlib import Path
+from urllib.request import urlretrieve
+
+DATA_DIR = Path("data")
+DATA_DIR.mkdir(exist_ok=True)
+base = "https://raw.githubusercontent.com/christopherseaman/datasci_223/main/01/demo/data"
+for name in ("patient_intake.csv", "patient_intake_missing_height.csv", "patient_intake_bad_values.csv"):
+    if not (DATA_DIR / name).exists():
+        urlretrieve(f"{base}/{name}", DATA_DIR / name)
+```
 
 ## Load and inspect data
 
@@ -71,43 +84,31 @@ high_bmi = df[df["bmi"] > 30]
 print(f"Patients with BMI > 30: {len(high_bmi)}")
 
 # No logging - can't trace what happened during analysis
-summary = df.groupby("bmi_category")["patient_id"].count()
+summary = df.groupby("bmi_category", observed=False)["patient_id"].count()
 print("\nBMI category distribution:")
 print(summary)
 ```
 
 ---
 
-## What breaks with this notebook?
+## Observe two failures with the supplied files
 
-**Try running with these data files and observe the failures:**
+The missing-height batch raises a `KeyError` at the point where the calculation tries to use the field. The impossible measurements instead produce a numeric result that looks like a successful calculation.
 
-1. **`patient_intake_missing_height.csv`** - Missing `height_cm` column
-   - Error: `KeyError: 'height_cm'`
-   - Problem: No schema validation before processing
+```python
+missing_height = pd.read_csv(DATA_DIR / "patient_intake_missing_height.csv")
+try:
+    _ = missing_height["weight_kg"] / (missing_height["height_cm"] / 100) ** 2
+except KeyError as error:
+    if error.args != ("height_cm",):
+        raise
+    print("Expected failure: KeyError for height_cm")
+else:
+    raise AssertionError("The missing-height fixture now contains height_cm.")
 
-2. **`patient_intake_bad_values.csv`** - Out-of-bounds values (500 kg weight, 50 cm height)
-   - Silent failure: BMI calculations produce nonsense
-   - Problem: No bounds checking
+bad_values = pd.read_csv(DATA_DIR / "patient_intake_bad_values.csv")
+bad_values["bmi"] = bad_values["weight_kg"] / (bad_values["height_cm"] / 100) ** 2
+display(bad_values[["weight_kg", "height_cm", "bmi"]].head(5).round(1))
+```
 
-3. **Non-existent file:** Change path to `data/wrong_file.csv`
-   - Error: `FileNotFoundError` with cryptic message
-   - Problem: No existence check, no helpful error
-
-**Other issues:**
-- No logging means you can't trace execution or debug production issues
-- If you add print/logging later, be careful not to expose PHI (patient IDs, names, etc.)
-
----
-
-## Your task (Demo 2b will show the solution)
-
-Add defensive programming to this notebook:
-
-1. **Config instead of hardcoded paths:** Load file path and bounds from `02_config.yaml`
-2. **Schema validation:** Check required columns exist before processing
-3. **Bounds checking:** Validate weight, height, age are in realistic ranges
-4. **Logging:** Add `logging.info()` to trace execution
-5. **Graceful error handling:** Raise informative exceptions with context
-
-Run the hardened version with all three data files—it should fail fast with clear error messages instead of silently producing wrong results.
+Checkpoint. The clean batch calculates BMI for 50 rows, and 14 are strictly above 30. A 500 kg entry in the bad-value batch produces a BMI of 159.6. In the checked report, watch where each bad batch stops before calculation.

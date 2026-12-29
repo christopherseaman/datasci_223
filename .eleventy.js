@@ -1,7 +1,30 @@
+const fs = require("node:fs");
+const path = require("node:path").posix;
 const syntaxHighlight = require("@11ty/eleventy-plugin-syntaxhighlight");
 const markdownIt = require("markdown-it");
 const markdownItTaskLists = require("markdown-it-task-lists");
 const markdownItCallouts = require("markdown-it-obsidian-callouts");
+
+function lectureResourceUrl(url, data) {
+  const page = data.page;
+  if (!url || !page?.inputPath?.match(/^\.\/\d{2}\//) || !page.url || /^(?:[a-z][a-z0-9+.-]*:|[\/#?])/i.test(url)) {
+    return url;
+  }
+  const [, pathname, suffix] = url.match(/^([^?#]+)(.*)$/);
+  const resource = path.join(path.dirname(page.inputPath), decodeURIComponent(pathname));
+  const renderedDirectory = page.url.endsWith("/") ? page.url : path.dirname(page.url);
+  if (/^\d{2}\/media\//.test(resource) && fs.existsSync(resource)) {
+    return path.relative(renderedDirectory, "/" + resource).split("/").map(encodeURIComponent).join("/") + suffix;
+  }
+  if (/^\d{2}\/(demo|assignment)\//.test(resource) && fs.existsSync(resource)) {
+    const encoded = resource.split("/").map(encodeURIComponent).join("/");
+    return "https://github.com/christopherseaman/datasci_223/blob/main/" + encoded + suffix;
+  }
+  if (/^\d{2}\/BONUS\.md$/.test(resource) && fs.existsSync(resource)) {
+    return path.relative(renderedDirectory, "/" + resource.slice(0, -3)) + "/" + suffix;
+  }
+  return url;
+}
 
 module.exports = function (eleventyConfig) {
   eleventyConfig.addPlugin(syntaxHighlight);
@@ -9,6 +32,15 @@ module.exports = function (eleventyConfig) {
   const md = markdownIt({ html: true, linkify: true, typographer: true })
     .use(markdownItTaskLists)
     .use(markdownItCallouts);
+  // Lesson resources use paths relative to the Markdown source, including nested BONUS pages.
+  for (const [rule, attribute] of [["link_open", "href"], ["image", "src"]]) {
+    const render = md.renderer.rules[rule];
+    md.renderer.rules[rule] = (tokens, index, options, data, renderer) => {
+      const token = tokens[index];
+      token.attrSet(attribute, lectureResourceUrl(token.attrGet(attribute), data));
+      return render ? render(tokens, index, options, data, renderer) : renderer.renderToken(tokens, index, options);
+    };
+  }
   eleventyConfig.setLibrary("md", md);
 
   // Passthrough copy — lecture media

@@ -2,6 +2,7 @@ module.exports = {
   project: "DataSci-223",
   pages: [
     { url: "/", label: "Overview" },
+    { url: "/project/", label: "Final project" },
     // { label: "Discord", url: "https://discord.gg/QdTYgR45er" },
     { label: "UCSF Courses", url: "https://courses.ucsf.edu/" },
     { label: "GitHub", url: "https://github.com/christopherseaman/datasci_223", icon: "fa-brands fa-github" },
@@ -16,6 +17,7 @@ module.exports = {
     { id: "07", label: "Transformers", track: "ML/AI" },
     { id: "08", label: "LLM Workflows", track: "ML/AI" },
     { id: "09", label: "Computer Vision", track: "Applied" },
-    { id: "10", label: "A/B Testing", track: "Applied" },
+    { id: "10", label: "A/B Testing & Research Design", track: "Applied" },
+    { id: "11", label: "Visualization Techniques", track: "Applied" },
   ],
 };

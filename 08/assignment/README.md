@@ -1,54 +1,54 @@
-# Assignment 8: Murder Mystery Agents
+# Assignment 8: Shipment review detective
 
-Build detective agent workflows that solve two murder mysteries using the OpenAI Agents SDK and **prompt chaining**. Each agent handles one stage of the investigation and passes structured results to the next.
+A fictional lab needs a release or review decision for each shipment. Build
+a small offline investigator. Your model proposes one action at a time.
+The harness rebuilds the model input and runs read-only tools for up to
+four turns. Edit only `student_model` in `assignment.py`.
 
-## Mysteries
+## Read the request and evidence
 
-- **Part 1: Murder at the Mountain Cabin** : A narrative mystery with LLM-powered suspects. Your agents search locations, interrogate characters, and deduce the killer across three stages.
-- **Part 2: Death at St. Mercy Hospital** : A structured logic puzzle. Your agents gather evidence and use deduction to identify the killer, weapon, and time of death.
+Each message has a `role` and `content`. The user message contains a
+dictionary such as `{"shipment_id": "S-104"}`. Shipment and policy IDs
+are strings. Their spelling can vary.
 
-## Setup
+1. Ask `lookup_shipment` for the requested shipment. Its result contains
+   `shipment_id`, `temperature_c`, `logger` (present or missing), and
+   `policy_id` when available.
+2. Ask `read_policy` for the policy ID returned by the shipment tool.
+   Its result contains `policy_id`, `max_temperature_c`, and a boolean
+   `review_if_logger_missing`. Tool messages carry the tool name in
+   `message["name"]`; their content is already a dictionary.
+3. Return `review` if the temperature is **greater than** the policy
+   maximum, or if the logger is missing and the policy requires review
+   for that condition. Otherwise return `release`.
+4. Return `insufficient_evidence` and a null policy ID if a lookup
+   returns an error or a required field is missing or invalid. Stop
+   without a policy lookup when the shipment or its policy ID is missing.
+   Check that each returned ID matches the one you requested. Stop when a
+   lookup returns a different record. Cite both IDs for release or review.
 
-### API Key
+Use the following action shapes:
 
-You need an OpenRouter API key (or OpenAI key) for this assignment. Get the shared key from the class forum, or create a free account at [openrouter.ai](https://openrouter.ai).
-
-Create a `.env` file:
-
+```python
+{"action": "tool", "tool": "lookup_shipment", "args": {"shipment_id": "S-104"}}
+{"action": "tool", "tool": "read_policy", "args": {"policy_id": "P-3"}}
+{"action": "finish", "answer": {"shipment_id": "S-104", "policy_id": "P-3", "decision": "review"}}
 ```
-OPENROUTER_API_KEY=your_key_here
+
+## Run and submit
+
+From this directory, use Python 3.12.
+
+```bash
+python -m pip install -r requirements.txt
+python assignment.py
+python3 check_assignment.py
 ```
 
-**WARNING**: Do not commit your `.env` file. GitHub will invalidate it for all students.
+The script generates `output/trace.json` for the known shipment S-104 and
+the unknown shipment S-999. Inspect the lookup results, the next model
+inputs, and each stop reason. The optional notebook also runs the
+[artifact checks](CHECKS.md) in its final cell.
 
-## What You'll Do
-
-We're building a detective! Unfortunately, it doesn't quite know how to do its job yet...
-
-Open `assignment.ipynb` and write the `instructions` prompt for **5 pre-defined agents** across 4 TODOs. Each Agent is already wired up with its name, tools, and output type. Your job is to write the prompt that tells it what to do.
-
-**Part 1 - Cabin Mystery (3 agents):**
-
-| TODO | Agent | The agent needs to know... |
-| ---- | ----- | ------------------------- |
-| 1 | Crime Scene Investigator | Its role, all six location IDs, and how to summarize findings |
-| 2 | Lead Interrogator | The evidence found so far, who/how to interview, and when/how to follow up |
-| 3 | Lead Detective | How to weigh physical evidence against alibis and identify contradictions |
-
-**Part 2 - Hospital Mystery (2 agents):**
-
-| TODO | Agent | The agent needs to know... |
-| ---- | ----- | ------------------------- |
-| 4a | Evidence Collector | Which tools to use, suspects and their IDs, and what to gather |
-| 4b | Forensic Analyst | Which evidence can't be faked, how to catch liars, and how to determine timing |
-
-The notebook also includes an **interactive detective** you can use to manually search locations and interrogate suspects. This helpful for understanding the mystery and iterating on your agent instructions when the investigation inevitably goes off the rails.
-
-## Output Files
-
-Tests check these artifacts (generated when you run the notebook):
-
-- `output/part1_results.json` : Part 1 accusation (killer, weapon, motive, evidence, transcript)
-- `output/part2_results.json` : Part 2 solution (killer, weapon, time of death, reasoning, transcript)
-
-Tests verify your agent identified the correct answers and actually used their tools.
+Commit `assignment.py` and `output/trace.json`. See [hints](hints.md) if a
+decision surprises you.

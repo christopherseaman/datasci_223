@@ -1,11 +1,4 @@
-jupytext
-matplotlib
-nltk
-pathlib
-pyyaml
-spacy
-scikit-learn
-# spaCy English model (pre-built wheel; install with same pip/uv as above)
-#https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.7.1/en_core_web_sm-3.7.1-py3-none-any.whl
-
-
+matplotlib>=3.7,<4
+scikit-learn>=1.5,<2
+spacy>=3.8,<3.9
+en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl

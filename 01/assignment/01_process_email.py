@@ -23,8 +23,8 @@ def main():
     with open("processed_email.txt", "w") as f:
         f.write(f"{hash_value}\n")
 
-    print(f"✓ Email processed successfully!")
-    print(f"Hash saved to processed_email.txt")
+    print("Email processed successfully.")
+    print("Hash saved to processed_email.txt")
 
 if __name__ == "__main__":
     main()

@@ -30,7 +30,7 @@ bmi_thresholds:
   underweight: 18.5
   normal: 25
   overweight: 30
-  # Obese is > overweight threshold
+  # The upper category starts at this value. The report count uses strict >.
 
 # Logging configuration
 logging:

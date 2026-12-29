@@ -10,11 +10,9 @@ jupyter:
     name: python3
 ---
 
-# Part 2a: Add Logging
+# Assignment 01. Record the intake stages
 
-Load and process patient data with BMI calculations.
-
-**Your task:** Add logging statements to track the data processing steps.
+Maya needs to know which stage completed before the intake report stopped. Add the INFO messages named in the [handout](README.md).
 
 ---
 
@@ -25,7 +23,6 @@ import pandas as pd
 
 # TODO: Import logging module
 # TODO: Configure logging with basicConfig (level=INFO, format="%(levelname)s:%(message)s")
-# TODO: Add logging.info() statement before reading CSV
 
 df = pd.read_csv("data/patient_intake.csv")
 
@@ -44,8 +41,6 @@ df.head()
 df["height_m"] = df["height_cm"] / 100
 df["bmi"] = df["weight_kg"] / (df["height_m"] ** 2)
 df["bmi"] = df["bmi"].round(1)
-
-# TODO: Add logging.info() statement after BMI calculation (mention BMI range)
 
 df[["patient_id", "weight_kg", "height_cm", "bmi"]].head()
 ```
@@ -77,5 +72,5 @@ print(summary)
 high_risk = df[df["bmi"] > 30]
 print(f"\nHigh-risk patients (BMI > 30): {len(high_risk)}")
 
-# TODO: Add logging.info() statement summarizing processing completion
+# TODO: Log the number of patients above the cutoff.
 ```

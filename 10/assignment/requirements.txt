@@ -1,0 +1,7 @@
+numpy>=1.26,<3
+pandas>=2.2,<4
+scipy>=1.11,<2
+matplotlib>=3.8,<4
+pillow>=10
+pytest>=8
+statsmodels>=0.14,<1

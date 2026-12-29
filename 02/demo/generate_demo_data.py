@@ -147,7 +147,10 @@ def build_user_tables(
                     "wake_time": wake_time.time(),
                     "waso_minutes": waso_minutes,
                     "sleep_duration": round(total_sleep, 2),
-                    "sleep_efficiency": round(sleep_efficiency, 1),
+                    "sleep_efficiency": (
+                        None if (int(user_id.split("-")[1]) + 3 * day_offset) % 23 == 0
+                        else round(sleep_efficiency, 1)
+                    ),
                     "sleep_latency": round(float(sleep_latency), 1),
                 }
             )
@@ -337,6 +340,12 @@ def write_sensor_hrv_parts(
                 0.0,
                 1.0,
             )
+
+        # A simulated coverage gap spans both calendar dates of a diary night.
+        bedtime_day = day_idx - (hour <= 6)
+        night_segment = (hour >= 22) | (hour <= 6)
+        outage = night_segment & (((user_idx + 3 * bedtime_day) % 17) == 0)
+        missingness[outage] = 1
 
         chunk_df = pl.DataFrame(
             {

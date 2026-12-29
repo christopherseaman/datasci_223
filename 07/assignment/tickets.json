@@ -1,0 +1,88 @@
+{
+  "tickets": [
+    {
+      "id": "M01",
+      "text": "The moon scoop is missing. Inventory lists the freezer last."
+    },
+    {
+      "id": "M02",
+      "text": "The strawberry badge is missing. Staff checked the lanyards."
+    },
+    {
+      "id": "M03",
+      "text": "The report is pending. No item is listed."
+    },
+    {
+      "id": "M04",
+      "text": "The orange topping jar is missing. Look near the display counter."
+    },
+    {
+      "id": "M05",
+      "text": "The spare freezer key is missing. Staff checked the office."
+    },
+    {
+      "id": "M06",
+      "text": "The freezer was defrosted. Staff filed the temperature record."
+    },
+    {
+      "id": "M07",
+      "text": "The inventory clipboard is missing. A volunteer checked the back desk."
+    },
+    {
+      "id": "M08",
+      "text": "The ice machine passed its cleaning check."
+    }
+  ],
+  "queries": [
+    {
+      "id": "Q01",
+      "text": "missing freezer key"
+    },
+    {
+      "id": "Q02",
+      "text": "strawberry badge lanyard"
+    },
+    {
+      "id": "Q03",
+      "text": "satellite installation"
+    }
+  ],
+  "responses": {
+    "M01": {
+      "source_id": "M01",
+      "item": "moon scoop",
+      "quote": "The moon scoop is missing."
+    },
+    "M02": {
+      "source_id": "M02",
+      "item": "strawberry badge",
+      "quote": "The strawberry badge is missing."
+    },
+    "M03": {
+      "source_id": "M03",
+      "item": null,
+      "quote": null
+    },
+    "M04": {
+      "source_id": "M04",
+      "item": "blue topping lid",
+      "quote": "The orange topping jar is missing."
+    },
+    "M05": {
+      "source_id": "M05",
+      "item": "spare freezer key",
+      "quote": "The spare freezer key is missing."
+    },
+    "M06": "The records seem fine.",
+    "M07": {
+      "source_id": "M08",
+      "item": "inventory clipboard",
+      "quote": "The inventory clipboard is missing."
+    },
+    "M08": {
+      "source_id": "M08",
+      "item": "ice machine",
+      "quote": "The ice machine passed its cleaning check."
+    }
+  }
+}

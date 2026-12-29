@@ -1,132 +1,63 @@
-# Assignment 02: Polars on EHR Event Logs
+# Assignment 02: Audit a diabetes diagnosis report
 
-Build a Polars pipeline that summarizes diagnosis prevalence from synthetic EHR events. Use lazy scans, filtering, joins, and group-bys to compute site-level diabetes prevalence.
+Maya Chen can review one site's charts. The draft mixes diagnosis rows and patients. Follow the four tasks in [the handout](README.md) to audit the counts and recommend a site.
 
 ## Setup
 
+First run `python generate_test_data.py --size small --output-dir data` in the assignment folder.
+
 ```python
+from datetime import datetime
+from pathlib import Path
+
 import polars as pl
 import yaml
-from pathlib import Path
-from datetime import datetime
-from generate_test_data import generate_test_data
 
-print(f"Polars version: {pl.__version__}")
-print("Environment ready!")
+with open("config.yaml") as handle:
+    config = yaml.safe_load(handle)
+
+data = config["data"]
+outputs = config["outputs"]
+minimum = config["processing"]["min_patients_per_site"]
 ```
 
-## Configuration
+## 1. Find the diagnosis records
 
 ```python
-with open("config.yaml") as f:
-    config = yaml.safe_load(f)
+start_date = datetime.fromisoformat(data["start_date"])
 
-print("Config loaded:")
-print(f"  Patients: {config['data']['patients_path']}")
-print(f"  Sites: {config['data']['sites_path']}")
-print(f"  Events: {config['data']['events_path']}")
-print(f"  ICD-10 lookup: {config['data']['icd10_path']}")
+# TODO Task 1. Scan the four Parquet tables and display their schemas.
+# Parse event_ts and keep in-window ICD-10-CM events.
 ```
 
-## Generate data
+## 2. Check what the draft counted
 
 ```python
-SIZE = config["data"]["size"]
-DATA_DIR = Path(config["data"]["dir"])
+prefix = data["diabetes_prefix"]
 
-# Generate data - "medium" takes ~10 seconds on my laptop
-generate_test_data(size=SIZE, output_dir=DATA_DIR)
+# TODO Task 2. Group by the event's site and count rows and distinct patients.
+# Count the same two measures in the subset with the configured prefix.
+# Display the evidence table and save it to outputs["dx_evidence_csv"].
 ```
 
-## Hints (optional)
-
-- Distinct patient counts: call `.unique()` before `group_by()`.
-  - Example: `events.select(["site_id", "patient_id"]).unique()`
-- Prefix filter for ICD-10: `pl.col("code").str.starts_with(prefix)`
-- Optional polish: `.fill_null(0)` after a left join, and `.round(3)` on prevalence
-
-## Part 1: Lazy Data Loading
-
-Use `pl.scan_parquet()` to create LazyFrames without loading data into memory.
+## 3. Release the report
 
 ```python
-# TODO: Scan patients, sites, events, and ICD-10 lookup
-patients = None
-sites = None
-events = None
-icd10 = None
-
-# Check schemas (fast, still lazy)
-if patients is not None:
-    print("Patients schema:")
-    print(patients.collect_schema())
-
-if events is not None:
-    print("Events schema:")
-    print(events.collect_schema())
+# TODO Task 3. Apply the configured minimum to distinct patients seen.
+# Add the site details, calculate the fraction, and write both report formats.
 ```
 
-## Part 2: Filter and Prep Events
-
-Filter to the assignment date window and extract ICD-10 diagnosis events.
+## 4. Choose a site
 
 ```python
-start_date = datetime.fromisoformat(config["data"]["start_date"])
-
-# TODO: parse event_ts to Datetime
-# TODO: filter events to event_ts >= start_date
-# TODO: filter to record_type == "ICD-10-CM" for diagnosis events
-
-events_filtered = None
-
-dx_events = None
+# TODO Task 4. Choose the highest unrounded fraction, using site_id to break ties.
+# Save the site's ID, diabetes patient count, and denominator to outputs["review_site_csv"].
 ```
 
-## Part 3: Diagnosis Prevalence by Site
-
-Compute the percent of patients per site with a type 2 diabetes diagnosis.
+## Check your work
 
 ```python
-prefix = config["data"]["diabetes_prefix"]
+from check_assignment import run_checks
 
-# TODO: Filter dx_events to ICD-10 codes starting with prefix
-# TODO: total patients per site (unique patient_id from events_filtered)
-# TODO: diabetes patients per site (unique patient_id from filtered dx)
-# TODO: join counts + site names, calculate prevalence
-
-dx_summary = None
-
-if dx_summary is not None:
-    print(dx_summary.collect_schema())
+result = run_checks()
 ```
-
-## Part 4: Collect and Export
-
-```python
-# TODO: collect dx_summary using streaming engine
-# TODO: create outputs directory
-# TODO: write Parquet + CSV outputs using config paths
-
-if dx_summary is not None:
-    print("Outputs ready")
-```
-
-## Validation
-
-```python
-outputs = [
-    config["outputs"]["dx_summary_parquet"],
-    config["outputs"]["dx_summary_csv"],
-]
-
-missing = [path for path in outputs if not Path(path).exists()]
-if missing:
-    print("Missing outputs:", missing)
-else:
-    print("All outputs created")
-```
-
-## Next Steps (Optional)
-
-1. Run `python -m pytest .github/tests/test_assignment.py -v` in your terminal.
-2. Use exploratory data analysis (EDA) or visualization techniques to get a feel for the dataset

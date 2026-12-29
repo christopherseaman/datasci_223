@@ -10,11 +10,9 @@ jupyter:
     name: python3
 ---
 
-# Part 2b: Add Validation
+# Assignment 01. Hold a batch that fails its contract
 
-Load and process patient data with BMI calculations.
-
-**Your task:** Add schema and bounds validation to catch data quality issues early.
+Maya wants the source team to see why a batch was held. Add the schema and bounds checks from the [handout](README.md) before BMI calculation.
 
 ---
 
@@ -30,7 +28,7 @@ import pandas as pd
 # TODO: Define a function validate_bounds(df, bounds_dict) that:
 #       - For each column in bounds_dict, check if values are within (min, max)
 #       - Use df[col].between(min, max) to find out-of-bounds values
-#       - Raises ValueError showing patient_id and value for any out-of-bounds rows
+#       - Raises ValueError naming the column and number of out-of-bounds rows
 
 df = pd.read_csv("data/patient_intake.csv")
 

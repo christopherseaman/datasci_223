@@ -5,14 +5,21 @@
 <details>
 <summary>Details</summary>
 
-- [GitHub Education](https://education.github.com/pack)
+- [GitHub Student Developer Pack](https://education.github.com/pack)
 - [DS-217 Lecture 01](https://www.notion.so/01-Python-the-Command-Line-and-VS-Code-271d9fdd1a1a805784e1fe68dc985696?pvs=21)
 - [Markdown Tutorial](https://www.markdownguide.org/basic-syntax/)
+- [Markdown Cheat Sheet](https://www.markdownguide.org/cheat-sheet/)
 - [Shell Basics](https://swcarpentry.github.io/shell-novice/)
 - [Exercism Python Basics](https://exercism.org/tracks/python)
 - [GitHub Hello World](https://docs.github.com/en/get-started/start-your-journey/hello-world)
 
 </details>
+
+## Ripped from the Headlines
+
+- [Anthropic forbids Claude from being used to conjure hostile math](https://www.theregister.com/ai-and-ml/2026/12/08/anthropic-forbids-claude-from-being-used-to-conjure-hostile-math/5315434)
+
+![Emilia compares the cost of maintaining “free” code to caring for a free puppy.](media/free_as_in_a_puppy.png)
 
 ## But First, A Blast from the Past
 
@@ -34,7 +41,7 @@
 #### Code Snippet: Warmup commands
 
 ```bash
-python -m venv .venv && source .venv/bin/activate
+python3 -m venv .venv && source .venv/bin/activate
 git status && git commit -am "chore: warm up"
 ```
 
@@ -59,7 +66,7 @@ git status && git commit -am "chore: warm up"
 ```bash
 pwd
 ls -la
-cd lectures/01
+cd 01
 ```
 
 ### Workflow: local venv or Codespaces
@@ -78,7 +85,7 @@ cd lectures/01
 
 | Command                           | Purpose                     |
 | --------------------------------- | --------------------------- |
-| `python -m venv .venv`            | Create isolated environment |
+| `python3 -m venv .venv`           | Create isolated environment |
 | `source .venv/bin/activate`       | Activate venv (Linux/macOS) |
 | `.venv\\Scripts\\activate`        | Activate venv (Windows)     |
 | `pip install -r requirements.txt` | Install course dependencies |
@@ -86,7 +93,7 @@ cd lectures/01
 #### Code Snippet: venv + install
 
 ```bash
-python -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate  # Windows: .venv\\Scripts\\activate
 pip install -r requirements.txt
 ```
@@ -110,7 +117,7 @@ pip install -r requirements.txt
 #### Code Snippet: Clear outputs
 
 ```bash
-jupyter nbconvert --ClearOutputPreprocessor.enabled=True --inplace lecture.ipynb
+jupyter nbconvert --ClearOutputPreprocessor.enabled=True --inplace nb.ipynb
 ```
 
 ![Notebook cleared outputs](media/jupyter_clear.png)
@@ -171,6 +178,8 @@ print("BMI thresholds:", config["bmi_thresholds"])
 
 #### Reference: `.env`
 
+- [An Introduction to Environment Variables and How to Use Them](https://medium.com/chingu/an-introduction-to-environment-variables-and-how-to-use-them-f602f66d15fa)
+- [Python Env Vars: Complete Guide to Environment Variables](https://www.codecademy.com/article/python-environment-variables)
 - [Python-dotenv](https://github.com/theskumar/python-dotenv)
 - [os](https://docs.python.org/3/library/os.html)
 
@@ -192,7 +201,6 @@ dotenv.load_dotenv("filename.env") # Can also specify a different filename
 
 API_KEY = os.getenv("API_KEY")
 DB_PASSWORD = os.getenv("DB_PASSWORD")
-
 ```
 
 ### Jupyter magics & shell in notebooks
@@ -235,16 +243,15 @@ DB_PASSWORD = os.getenv("DB_PASSWORD")
 | `git push`                      | Sync to GitHub              |
 | `git config user.email`         | Set author email            |
 
-| Markdown      | Purpose                   |
-| ------------- | ------------------------- |
-| `# Heading`   | Section titles            |
-| `- bullet`    | Lists                     |
-| ` ` `lang`    | Code fences with language |
-| `[text](url)` | Links                     |
-| `![alt](path)` | Images                    |
-| `**bold**`   | Bold text                 |
-| `_italic_` | Italic text               |
-| `> quote`     | Blockquotes               |
+| Markdown | Purpose |
+| --- | --- |
+| `# Heading` | Section titles |
+| `- bullet`<br>`1. ordered` | Bulleted and numbered lists |
+| ```` ```python ````<br>`print("Hello")`<br>```` ``` ```` | Code fences with language |
+| `[text](url)` | Links |
+| `![alt text](url)` | Images |
+| `**bold**`<br>`_italic_`<br>`` `code` `` | Bold, italic and inline code |
+| `> quote` | Blockquotes |
 
 #### Code Snippet: Git loop
 
@@ -424,7 +431,7 @@ def _make_ssl_transport(
 
 ### Automated Testing: `pytest`
 
-This is what we use to automate grading. The tests are run automatically on every commit, but they are not magical. They are only as good as the person who writes them.
+Use `pytest` to check your code as you work. The course checker reads your saved results when you run it locally or push to GitHub. Tests are only as good as the person who writes them.
 
 - Tests should be deterministic and cover edge cases.
 - Use fixtures (known input/output pairs) for setup/teardown.
@@ -446,6 +453,7 @@ This is what we use to automate grading. The tests are run automatically on ever
 #### Code Snippet: `pytest`
 
 ```python
+import random
 import pytest
 
 def test_example():
@@ -628,7 +636,6 @@ def calculate_bmi(weight_kg, height_m):
 ### Print debugging: start here
 
 ![XKCD: Debugging](media/xkcd_debugging.png)
-![#FIXME: screenshot of VS Code gutter breakpoint set on BMI script](media/xkcd_debugging.png)
 
 - Use f-strings with `{var=}` to see names + values.
 - Remove prints before commit or migrate to logging.
@@ -665,7 +672,7 @@ def calculate_bmi(weight_kg, height_m):
 | `breakpoint()` | Drop into pdb on exception   |
 | VS Code gutter | Opens debugger, may be conditional |
 
-![Gutter bullets](media/gutter_bullet.png)]
+![Gutter bullets](media/gutter_bullet.png)
 
 #### Code Snippet: Conditional + logpoint
 
@@ -723,11 +730,11 @@ except Exception:
 
 #### Code Snippet: launch config
 
-Example override to debug a specific script with args, env vars, and specific venv. These would equivalent:
+Both examples start the BMI script from the course folder. The VS Code configuration also shows how to pass arguments and set environment variables.
 
 ```bash
 source .venv/bin/activate
-python lectures/01/demo/03a_buggy_bmi.py
+python3 01/demo/03a_buggy_bmi.py
 ```
 
 ```json
@@ -738,12 +745,12 @@ python lectures/01/demo/03a_buggy_bmi.py
             "name": "Debug Buggy BMI Script",
             "type": "python",
             "request": "launch",
-            "program": "${workspaceFolder}/lectures/01/demo/03a_buggy_bmi.py",
+            "program": "${workspaceFolder}/01/demo/03a_buggy_bmi.py",
             "python": "${workspaceFolder}/.venv/bin/python",
             "args": [
                 "runserver",
                 "--noreload",
-                "0.0.0.0:8001",
+                "0.0.0.0:8001"
             ],
             "env": {
                 "LOG_LEVEL": "DEBUG"
@@ -820,11 +827,11 @@ import pytest
 def test_detects_missing_height_column():
     """Ensure column check catches missing height_cm in fixture."""
     from your_module import has_required_columns
-    
-    fixture = Path("lectures/01/demo/data/patient_intake_missing_height.csv")
+
+    fixture = Path("01/demo/data/patient_intake_missing_height.csv")
     df = pd.read_csv(fixture)
     required = ["patient_id", "height_cm", "weight_kg", "age", "sex"]
-    
+
     # Should return False because height_cm is missing
     assert has_required_columns(df, required) is False
 ```

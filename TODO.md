@@ -1,3 +1,7 @@
+# Curriculum review
+
+The [lecture-by-lecture review](refs/curriculum_review.md#lecture-by-lecture-review) indexes all eleven weekly sets. The [course review](refs/curriculum_review.md) also covers preparation from 217, grading, comic reuse and the open final project.
+
 # Interactive demos
 
 - [ ] Expand open data listings: aws open data, kaggle, huggingface, TF/Torch datasets, data.gov, data.sf.gov, data.ca.gov, physionet, data.ucsf.edu. Maybe FHIR example server?

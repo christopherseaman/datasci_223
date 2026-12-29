@@ -1,282 +1,69 @@
-# Assignment 01: Reliable Notebooks and Debugging
+# Assignment 01: Can Maya release the intake report?
 
-**Due:** Before Lecture 02
-**Points:** Pass/Fail (autograded)
-**Skills:** Environment setup, defensive programming, VS Code debugging
+Maya's clinic needs to know which synthetic intake batches can feed its report and which patients should appear on its lab follow-up list. Make the intake checks visible, then trace the calculator and queue errors. The three intake files include a clean export, one missing `height_cm`, and one with out-of-range measurements.
 
-## Overview
+The labs, cutoffs, and priority scores in this exercise are programming fixtures. They model how a rule becomes a verifiable report.
 
-This assignment has **three parts** that build on Lecture 01 concepts:
+## Setup
 
-1. **Email Verification** - Verify environment setup (1 script)
-2. **Defensive Programming** - Add logging, validation, config to notebooks (3 notebooks)
-3. **Debugging** - Fix bugs in script and notebook (1 script + 1 notebook)
-
-**All work is autograded** via GitHub Actions - push frequently to see test results!
-
-## Assignment Structure
-
-```
-assignment/
-├── 01_process_email.py              # Part 1: Email verification
-├── 02a_logging.ipynb                # Part 2a: Add logging
-├── 02b_validation.ipynb             # Part 2b: Add validation
-├── 02c_config_driven.ipynb          # Part 2c: Use config file
-├── 03a_debug_script.py              # Part 3a: Debug Python script
-├── 03b_debug_notebook.ipynb         # Part 3b: Debug notebook
-├── config.yaml                      # Config for 02c
-└── data/                            # Test data files
-```
-
-## Part 1: Email Verification
-
-**File:** `01_process_email.py`
-
-Verify your UCSF email and that your environment works.
-
-### Tasks
-
-1. Run the script with your UCSF email:
-
-    ```bash
-    python3 01_process_email.py your.email@ucsf.edu
-    ```
-
-2. Verify output:
-
-    ```bash
-    cat processed_email.txt  # Should show a 64-character hash
-    ```
-
-3. Commit and push:
-    ```bash
-    git add processed_email.txt
-    git commit -m "feat: add email verification"
-    git push
-    ```
-
-### Success Criteria
-
-- [ ] `processed_email.txt` exists with valid SHA256 hash
-- [ ] Hash matches course roster
-
-## Part 2: Defensive Programming
-
-Convert brittle notebooks into robust, production-ready code through three progressive steps.
-
-### Part 2a: Add Logging
-
-**File:** `02a_logging.ipynb`
-
-**Current state:** Notebook runs but provides no visibility into execution.
-
-**Your task:** Add logging to trace execution and help debug issues.
-
-**Requirements:**
-
-1. Import and configure logging at the top:
-
-    ```python
-    import logging
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s:%(message)s")
-    ```
-
-2. Add logging statements at key points:
-    - After loading data: `logging.info("Loaded %d patients", len(df))`
-    - Before calculations: `logging.info("Calculating BMI...")`
-    - After filtering: `logging.info("Found %d high-risk patients", count)`
-
-3. Run notebook - output should show execution trace
-
-**Test:** All logging tests pass in pytest
-
-### Part 2b: Add Validation
-
-**File:** `02b_validation.ipynb`
-
-**Current state:** Notebook crashes cryptically with bad data or produces wrong results silently.
-
-**Your task:** Add schema and bounds validation with helpful error messages.
-
-**Requirements:**
-
-1. **Schema validation** - Check required columns exist:
-
-    ```python
-    required_cols = ["patient_id", "weight_kg", "height_cm", "age"]
-    missing = [c for c in required_cols if c not in df.columns]
-    if missing:
-        raise ValueError(f"Missing columns: {missing}")
-    ```
-
-2. **Bounds validation** - Check realistic value ranges:
-
-    ```python
-    bounds = {
-        "weight_kg": (30, 250),
-        "height_cm": (120, 230),
-        "age": (0, 110)
-    }
-
-    for col, (min_val, max_val) in bounds.items():
-        out_of_bounds = ~df[col].between(min_val, max_val)
-        if out_of_bounds.any():
-            bad_rows = df[out_of_bounds][["patient_id", col]]
-            raise ValueError(f"{col} out of bounds:\n{bad_rows}")
-    ```
-
-3. Test with bad data files (provided) - should fail with clear errors
-
-**Test:** Run notebook with `data/patient_intake_bad_values.csv` - should raise helpful ValueError
-
-### Part 2c: Config-Driven Development
-
-**File:** `02c_config_driven.ipynb`
-
-**Current state:** File paths and thresholds hardcoded throughout notebook.
-
-**Your task:** Move all configuration to `config.yaml` file.
-
-**Requirements:**
-
-1. Create/update `config.yaml`:
-
-    ```yaml
-    data:
-        input_file: "data/patient_intake.csv"
-
-    bounds:
-        weight_kg: { min: 30, max: 250 }
-        height_cm: { min: 120, max: 230 }
-        age: { min: 0, max: 110 }
-
-    bmi_thresholds:
-        underweight: 18.5
-        normal: 25
-        overweight: 30 # obese is any value above this threshold
-    ```
-
-2. Load config in notebook:
-
-    ```python
-    import yaml
-    from pathlib import Path
-
-    with open("config.yaml") as f:
-        config = yaml.safe_load(f)
-
-    # Use config values
-    data_path = Path(config["data"]["input_file"])
-    bounds = config["bounds"]
-    ```
-
-3. Replace ALL hardcoded values with config lookups
-
-**Test:** Change config values, rerun notebook - should use new values without code changes
-
-## Part 3: Debugging with VS Code
-
-Practice systematic debugging for both scripts and notebooks.
-
-### Part 3a: Debug Python Script
-
-**File:** `03a_debug_script.py`
-
-**Current state:** Script has THREE intentional bugs.
-
-**Your task:** Use VS Code debugger to find and fix all bugs, documenting each fix.
-
-**Known bugs:**
-
-1. **Formula error** - BMI calculation missing exponent
-2. **NameError** - Return statement references `risk_level` even though the variable is named `risk_lvl`
-3. **Loop bug** - `range(len(patients) - 1)` skips the final patient and leaves results incomplete
-
-**Debugging workflow:**
-
-1. Set breakpoint on line with bug
-2. Run debugger (Debug icon → Python File)
-3. When paused:
-    - Check **Variables panel** for unexpected values
-    - Add **Watch expression** to compare correct calculation
-    - Use **Debug Console** to test fixes
-4. Fix bug and add comment:
-    ```python
-    # BUG 1: Used weight/height instead of weight/(height**2)
-    # FIX: Added exponent for correct BMI formula
-    bmi = weight / (height ** 2)
-    ```
-
-**Test:** Script runs without errors and produces correct BMI values
-
-### Part 3b: Debug Notebook
-
-**File:** `03b_debug_notebook.ipynb`
-
-**Current state:** The lab-results notebook estimates fasting glucose from intake data and assigns diabetes risk, but hidden issues in data typing, filtering, and scoring produce incorrect counts.
-
-**Your task:** Use VS Code’s notebook debugger to uncover each issue, add concise `FIX:` comments beside your changes, then restart the kernel and Run All to confirm clean execution.
-
-**Investigation clues:**
-
-1. Glucose values get reformatted for display—watch how that affects comparisons in the risk categorization cell.
-2. The follow-up filter should capture both “High risk” and “Very high risk” labels; step through the string matching logic while paused.
-3. The intervention priority loop should compute a score for every high-risk patient exactly once—inspect the index math as you iterate.
-
-**Debugging workflow:**
-
-1. Click the **debug icon** beside a cell (bug/play button).
-2. Set breakpoints inside the problematic cell.
-3. When paused:
-    - **Variables panel:** Inspect `patients["glucose_mg_dl"]` and `patients["age"]` dtypes/values.
-    - **Watch panel:** Track expressions like `len(high_risk)` or `records[i]`.
-    - **Debug Console:** Run snippets such as `patients.head()` or `high_risk[:3]`.
-4. Apply fixes, document them with comments, restart the kernel, and Run All to verify.
-
-**Test:** Restart kernel + Run All completes without errors
-
-## Testing Your Work
+Open the assignment repository in VS Code. In its terminal, create and activate a Python 3.12 environment and install the requirements.
 
 ```bash
-pip install -r requirements.txt
-pytest .github/tests/test_assignment.py -v
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
 ```
 
-## Submission Checklist
+In Windows PowerShell, activate with `.venv\Scripts\Activate.ps1`. Select `.venv` as the interpreter and as the kernel for each notebook. The [Week 01 lecture and demos](https://christopherseaman.github.io/datasci_223/01/) show the workflow on the age follow-up report.
 
-- [ ] `processed_email.txt` committed (Part 1)
-- [ ] `02a_logging.ipynb` has logging statements
-- [ ] `02b_validation.ipynb` has schema + bounds checks
-- [ ] `02c_config_driven.ipynb` loads from `config.yaml`
-- [ ] `03a_debug_script.py` all bugs fixed with comments
-- [ ] `03b_debug_notebook.ipynb` all bugs fixed with comments
-- [ ] All files pushed to GitHub
-- [ ] GitHub Actions tests pass 🤞
+## Files
 
-## Grading
+```text
+01_process_email.py          Creates the setup artifact
+02a_logging.ipynb            Logs the clean intake stages
+02b_validation.ipynb         Stops batches that fail the contract
+02c_config_driven.ipynb       Reads the report's paths and rules
+03a_debug_script.py          BMI calculator with three defects
+03b_debug_notebook.ipynb      Lab queue with three defects
+config.yaml                  Input path, measurement bounds, and BMI thresholds
+data/                        Three supplied intake CSVs
+processed_email.txt          Generated by your setup run
+review_queue.csv             Generated by your repaired notebook
+run_evidence.md               Outputs from the logging, validation, config, and BMI runs
+```
 
-**Pass/Fail** If autograding fails, then a human will review
+## 1. Verify your setup
 
-| Part | Tests Must Pass |
-| - | |
-| **1. Email** | Valid hash file exists |
-| **2a. Logging** | Notebook executes, logging output present |
-| **2b. Validation** | Notebook runs with clean data, catches bad data |
-| **2c. Config** | Notebook uses config.yaml, modifying config changes behavior |
-| **3a. Debug Script** | Script runs without errors, BMI calculations correct |
-| **3b. Debug Notebook** | Notebook executes cleanly, produces expected output |
+Run `python 01_process_email.py your.email@ucsf.edu` with your own UCSF address. Commit the generated `processed_email.txt`. It should contain 64 hexadecimal characters. The local check verifies the file format. The instructor checks roster identity separately.
 
-## Getting Help
+## 2. Decide which batches can feed the report
 
-### Stuck?
+1. In `02a_logging.ipynb`, use INFO messages to record the number of rows loaded, the start of the BMI calculation, and the number with rounded BMI strictly above 30. Keep the starter's `INFO:` prefix and leave names and IDs out of the log. The clean intake has 50 rows. The [checked batch demo](https://github.com/christopherseaman/datasci_223/blob/main/01/demo/02b_hardened_cleaning.ipynb) shows these stages.
+2. In `02b_validation.ipynb`, require `patient_id`, `weight_kg`, `height_cm`, and `age` before calculating BMI. Reject weights outside 30 to 250 kg, heights outside 120 to 230 cm, and ages outside 0 to 110 years. Both ends of each range are allowed. Raise a `ValueError` that names the missing or invalid field. Try both malformed CSVs. The missing-height batch should stop at the schema check and the bad-values batch should stop at a bounds check. Restore `data/patient_intake.csv` as the input before submission.
+3. In `02c_config_driven.ipynb`, load `config.yaml` with `yaml.safe_load`. Use its input path, bounds, and BMI thresholds. Start the summary line with `High-risk patients` and put the count after a colon. Count rounded BMI values strictly greater than `bmi_thresholds.overweight`. Temporarily change that limit to 29.2. The first row's rounded BMI is 29.2, so it stays out. Restore the supplied settings before submission.
 
-1. Review demos in `lectures/01/demo/` - they show these patterns
-2. Read test output in GitHub Actions - tells you what's wrong
-3. Ask in lab!
+> **Checkpoint.** The logs show what ran, the two unsuitable batches fail for different reasons, and changing YAML changes the report without editing the notebook.
 
-### Tips:
+## 3. Trace the two failures and verify the queue
 
-- **Part 2:** Look at `02b_hardened_cleaning.ipynb` demo for patterns
-- **Part 3a:** Similar bugs to `03a_buggy_bmi.py` demo
-- **Part 3b:** Review `03b_buggy_analysis.ipynb` demo for notebook debugging
-- **Git:** Commit after each part, push frequently to see test results
+1. Run `python 03a_debug_script.py`. The calculator fails before the four-patient report finishes. Follow the [VS Code walkthrough](https://github.com/christopherseaman/datasci_223/blob/main/01/demo/vscode_debug_walkthrough.md) to pause inside the calculation and inspect the height in metres. Patient A should have a BMI of 23.5. When the calculation agrees, check the variable returned for the risk label and which patient the loop visits last. Keep one BMI line for each of Patients A through D and add a short comment at each repair.
+2. In `03b_debug_notebook.ipynb`, use **Debug Cell** to trace why a glucose comparison fails. After the comparison works, inspect the records on either side of the cutoff and compare the selected IDs with the scored IDs. The notebook should score each selected patient exactly once. Add a short comment at each repair.
+3. Save `review_queue.csv` from the repaired notebook. Put one row per selected `patient_id` in the file with the five column names below. Column order and row order are flexible. Maya's preview can still show the three highest scores. Use `.to_csv(..., index=False)` as in the [repaired age demo](https://github.com/christopherseaman/datasci_223/blob/main/01/demo/03c_fixed_analysis.ipynb).
+
+| Column | Evidence it holds |
+| :--- | :--- |
+| `patient_id` | ID from the intake CSV |
+| `glucose_mg_dl` | Supplied `fasting_glucose_mg_dl` measurement |
+| `age` | Supplied age in years |
+| `review_band` | `review` for glucose at least 100 and below 126, or `priority_review` for 126 and above |
+| `priority_score` | Glucose minus 100, plus half the age, rounded to one decimal |
+
+Glucose below 100 stays out. Check P008 at 99, P041 at 100, and P009 at 126. P041 should be in `review` with a score of 12.5. P009 should be in `priority_review`. There are 40 eligible patients in the supplied file.
+
+> **Checkpoint.** Restart the kernel and Run All. The notebook recreates `review_queue.csv` with the same selected IDs, values, and scores.
+
+## Check your work
+
+Copy the outputs described in [CHECKS.md](CHECKS.md) into `run_evidence.md`. Run `python check_assignment.py` from the assignment folder or use the last cell in `03b_debug_notebook.ipynb`. GitHub Actions checks the same saved artifacts.
+
+Commit the edited notebooks, BMI script, `processed_email.txt`, `review_queue.csv`, and `run_evidence.md`. Push before Lecture 02.

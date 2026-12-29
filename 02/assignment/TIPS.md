@@ -9,7 +9,7 @@
 
 - Convert `event_ts` to `Datetime` once in a `.with_columns(...)` call.
 - For distinct patients per site, use `.select([...]).unique().group_by(...).agg(pl.len())`.
-- Use `.str.starts_with("E11")` or the config prefix for ICD-10 filters.
+- Use the configured prefix with `.str.starts_with(prefix)` for the numerator.
 
 Example pattern:
 
@@ -24,18 +24,7 @@ print(events_filtered.collect_schema())
 print(dx_events.collect_schema())
 ```
 
-Another example:
-
-```python
-# Count distinct patients by record type (diagnosis vs procedure)
-patients_by_type = (
-    events_filtered
-    .select(["record_type", "patient_id"])
-    .unique()
-    .group_by("record_type")
-    .agg(pl.len().alias("patients_seen"))
-)
-```
+Count distinct `site_id, patient_id` pairs in `dx_events` for the denominator.
 
 ## Diabetes filter
 
@@ -44,16 +33,16 @@ prefix = config["data"]["diabetes_prefix"]
 dx_diabetes = dx_events.filter(pl.col("code").str.starts_with(prefix))
 ```
 
+## Evidence before release
+
+- Count diagnostic rows before deduplicating patients. Use `pl.len()` within site groups for the row count.
+- Keep a site in the evidence whenever it has an eligible diagnosis record. Apply the configured minimum when producing the final report.
+- You can compute both counts in one group-by with filtered expressions, or aggregate the matching rows separately and left join the counts.
+
 ## Join flow
 
-- `events` already includes `site_id`; join `sites` only for names/types.
-- Join `hcpcs_codes` to procedures on `code` to get the `group` column.
-
-```python
-proc_with_group = proc_events.join(
-    hcpcs.select(["code", "group"]), on="code", how="left"
-)
-```
+- Begin from the denominator table. Left join the numerator by `site_id` and fill missing counts with zero.
+- Join `sites` to add `site_name` and `site_type`. Count a patient who has qualifying rows at multiple sites once at each site.
 
 ## Streaming tips
 
@@ -62,8 +51,14 @@ proc_with_group = proc_events.join(
 
 ## Output writing
 
-- Create `outputs/` before writing.
-- Use config paths so tests can find files.
+Use the configured paths and create each file's parent directory before writing.
+
+```python
+from pathlib import Path
+
+for filename in config["outputs"].values():
+    Path(filename).parent.mkdir(parents=True, exist_ok=True)
+```
 
 ## Debugging
 

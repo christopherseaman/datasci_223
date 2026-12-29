@@ -4,7 +4,11 @@ docs/
 
 # Non-content lecture subdirs
 */assignment/
+*/assignment_checks/
+scratch/
+assignments.json
 */demo/
+*/instructor/
 */scripts/
 */NOTES.md
 
@@ -24,3 +28,4 @@ CLAUDE.md
 AGENTS.md
 TODO.md
 .pytest_cache/
+**/.pytest_cache/

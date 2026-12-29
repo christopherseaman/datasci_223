@@ -10,11 +10,9 @@ jupyter:
     name: python3
 ---
 
-# Part 2c: Config-Driven Development
+# Assignment 01. Run the report from its settings
 
-Load and process patient data with BMI calculations.
-
-**Your task:** Load configuration from `config.yaml` instead of hardcoding values.
+Maya needs to repeat the report with different input paths, measurement limits, and BMI cutoffs. Read these settings from `config.yaml` as described in the [handout](README.md).
 
 ---
 
@@ -51,6 +49,8 @@ from pathlib import Path
 ```python
 # TODO: Replace hardcoded path with config["data"]["input_file"]
 df = pd.read_csv("data/patient_intake.csv")
+
+# TODO: Reuse your bounds check with the min and max values from config["bounds"]
 
 df.head()
 ```

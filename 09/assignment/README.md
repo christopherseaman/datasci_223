@@ -1,91 +1,60 @@
-# Assignment 9: Medical Image Classifier
+# Assignment 09: The Archive Review Desk
 
-Build a chest X-ray classifier using PyTorch transfer learning.
+Archive lead Maya Chen needs a review queue for real handwritten 3s and 8s.
+Some cards can go straight into the catalog. Send the uncertain cards to a
+person. Compare raw pixels and frozen features before setting the review rule.
 
-## Dataset
-
-CIFAR-10 (used as a stand-in for quick iteration — the techniques transfer directly to medical imaging). Binary classification using 2 classes.
-
-| Label | Category |
-|:---:|:---|
-| 0 | airplane |
-| 1 | automobile |
-
-In practice, this would be "normal" vs "abnormal" chest X-rays, with the same pipeline.
-
-## Learning Objectives
-
-- Load and preprocess images with `torchvision.transforms`
-- Build DataLoaders for train/validation/test splits
-- Apply transfer learning with a pretrained torchvision model
-- Write a PyTorch training loop
-- Evaluate with confusion matrix and classification report
-- Save and load model weights
-
-## Setup
+Run from this directory with Python 3.12.
 
 ```bash
-pip install -r requirements.txt
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python assignment.py
+python3 check_assignment.py
 ```
 
-## Your Tasks
+On Windows, activate the environment with `.venv\Scripts\activate`. The
+scikit-learn digits data comes with the package. The script runs on CPU.
+Complete the three functions marked TODO in `assignment.py`.
 
-Complete the TODO cells in `assignment.ipynb` (or `assignment.md`). The notebook has three parts:
+## 1. Build the representations
 
-### Part 1: Data Pipeline
+The starter splits the 3 and 8 examples by ID into train, validation, and
+test. Keep those IDs. The provided encoder learns to classify digits 0, 1,
+2, 4, 6, and 7. Extract its fixed ReLU activations for the target examples.
+The other representation is the 64 scaled pixels. Fit a logistic regression
+with default settings for each representation on the target training rows.
+Use the provided weights and keep the supplied split for both heads.
 
-Set up transforms, create datasets, and build DataLoaders.
+## 2. Freeze a review rule on validation
 
-**Output:** `output/part1_data_summary.json`
+Compare the heads by validation accuracy. Break ties in favor of pixels.
+Evaluate thresholds 0.50, 0.85, and 0.95 for the chosen head. A score is the
+largest estimated class probability. Accept examples with scores at least
+equal to the threshold. Maya can review at most one quarter of the
+validation examples. Among thresholds within budget, choose the fewest
+accepted errors, then the most accepted examples, then the lowest threshold.
 
-### Part 2: Transfer Learning
+## 3. Evaluate on the test set
 
-Load a pretrained model, freeze the backbone, replace the classifier head, and train.
+Keep that representation and threshold. The starter writes the predictions,
+accepted flags, counts, and chart from your decisions. The test review
+fraction can exceed the validation budget.
 
-**Outputs:**
-- `output/part2_training_history.json`
-- `output/part2_training_curves.png`
-- `output/part2_model.pt`
+Write `output/decision.md` in your own words. Name the chosen representation
+and threshold, report the test review count and accepted errors, explain
+whether Maya’s validation budget held on test, and name one limit of the
+evidence. The dataset provides no writer IDs for checking writer-level
+independence.
 
-### Part 3: Evaluation
+| Output | What to inspect |
+| :--- | :--- |
+| `output/predictions.csv` | One row per validation and test image, with ID, split, truth, prediction, score, and accepted flag |
+| `output/results.json` | Validation accuracy for each representation, chosen representation and threshold, and test counts |
+| `output/review.png` | Test cases accepted correctly, accepted in error, and sent for review |
+| `output/decision.md` | A decision brief that uses the measured counts |
 
-Evaluate on the test set and generate metrics.
-
-**Outputs:**
-- `output/part3_results.json`
-- `output/part3_confusion_matrix.png`
-
-## Running Your Code
-
-```bash
-jupytext --to notebook assignment.md
-jupyter nbconvert --execute assignment.ipynb
-```
-
-Or open `assignment.ipynb` in Jupyter/VS Code and run cells interactively.
-
-## Checking Your Work
-
-```bash
-pytest .github/tests/ -v
-```
-
-## Output Files Summary
-
-| File | Part | Description |
-|:---|:---:|:---|
-| `part1_data_summary.json` | 1 | Dataset sizes and class names |
-| `part2_training_history.json` | 2 | Loss and accuracy per epoch |
-| `part2_training_curves.png` | 2 | Training/validation loss and accuracy plots |
-| `part2_model.pt` | 2 | Saved model weights |
-| `part3_results.json` | 3 | Test accuracy, precision, recall, F1 |
-| `part3_confusion_matrix.png` | 3 | Confusion matrix visualization |
-
-## Hints
-
-- Start with `models.resnet18(weights="DEFAULT")` — it's small and fast
-- Use `transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])` for ImageNet-pretrained models
-- Freeze backbone: `for param in model.parameters(): param.requires_grad = False`
-- Replace head: `model.fc = nn.Linear(512, num_classes)`
-- Train only the head: `optimizer = Adam(model.fc.parameters(), lr=1e-3)`
-- 3–5 epochs is enough for a frozen backbone
+Commit `assignment.py` and the four files in `output/`. The instructor
+reads the brief. The [checks](CHECKS.md) cover the designated examples,
+the validation rule, and whether the saved outputs agree.

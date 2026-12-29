@@ -1,218 +1,122 @@
-# 03a_batch_report: Reproducible batch pipeline (CLI)
+# Demo 3. Decide which collection problem to investigate first
 
-Goal: run a small, reproducible Polars batch job that reads the generated wearable tables, joins them, and writes a report artifact.
+The corrected join found usable sensor segments on 988 of 1,050 diary nights. Noor can assign one follow-up before the next report. Count nights missing usable sensor data and sensor nights missing diary efficiency. Use the larger recorded gap to choose where to start.
 
-In notebook form, we’ll implement the same pipeline in cells (using the same config), then display the output table and an inline plot.
-
-This is the same mental model as a real lab pipeline: config-driven inputs, lazy scans, and streaming output.
-
-This demo has two representations:
-
-- The implementation is the script: `03a_batch_report.py`.
-- This notebook is a walkthrough with additional commentary.
-
-## Files
-
-- `03a_batch_report.py` (script)
-- `03a_config.yaml` (config)
-
-## Data setup
-
-We’ll generate the dataset if it’s missing.
+Run this notebook from top to bottom in Colab or local Jupyter. It installs the demo dependencies. When the source files are absent, it fetches them and generates the synthetic wearable tables locally.
 
 ```python
+%pip install -q "polars==1.35.2" "numpy>=1.26,<3" "PyYAML>=6,<7" "Faker>=20,<41" "matplotlib>=3.9,<4"
+```
+
+```python
+from os import environ
 from pathlib import Path
 import subprocess
 import sys
+from urllib.request import urlopen
 
-Path("data").mkdir(parents=True, exist_ok=True)
-Path("outputs").mkdir(parents=True, exist_ok=True)
+import matplotlib.pyplot as plt
+import polars as pl
 
-sensor_dir = Path("data/sensor_hrv")
-if not sensor_dir.exists() or not list(sensor_dir.glob("*.parquet")):
+upstream = "https://raw.githubusercontent.com/christopherseaman/datasci_223"
+published = f"{upstream}/main/02/demo"
+original_inputs = f"{upstream}/cb57dc999520373c63f206d9b80152dc0a69b8e8/02/demo"
+assets = {
+    "generate_demo_data.py": published,
+    "data_dictionary.yaml": original_inputs,
+    "03a_batch_report.py": published,
+    "03a_config.yaml": published,
+}
+
+for filename, release in assets.items():
+    path = Path(filename)
+    if not path.exists():
+        with urlopen(f"{environ.get('DATASCI_223_DEMO_URL', release)}/{filename}", timeout=30) as response:
+            path.write_bytes(response.read())
+
+sensor_files = Path("data/sensor_hrv")
+available = [
+    any(sensor_files.glob("*.parquet")),
+    Path("data/sleep_diary.parquet").is_file(),
+    Path("data/user_profile.parquet").is_file(),
+]
+if any(available) and not all(available):
+    raise FileNotFoundError("The local wearable dataset is incomplete. Use a fresh notebook folder.")
+if not any(available):
     subprocess.run(
-        [sys.executable, "generate_demo_data.py", "--size", "small", "--output-dir", "data"],
+        [sys.executable, "generate_demo_data.py", "--rows", "150000", "--output-dir", "data"],
         check=True,
     )
+
+Path("outputs").mkdir(exist_ok=True)
 ```
 
-## 1) Configure inputs/filters/outputs (YAML)
 
-We’ll read `03a_config.yaml` so the paths and filters are not hardcoded.
+## Read the settings and execute the same CLI
 
 ```python
-from pathlib import Path
 import yaml
 
-cfg = yaml.safe_load(Path("03a_config.yaml").read_text())
-cfg
+config_path = "03a_config.yaml"
+config = yaml.safe_load(Path(config_path).read_text())
+display(config["filters"])
+subprocess.run([sys.executable, "03a_batch_report.py", "--config", config_path], check=True)
 ```
 
-## 2) Load phase (lazy scans)
-
-The important point is that all three tables are scanned lazily.
+## Read both outputs and audit the denominators
 
 ```python
-import polars as pl
+from polars.testing import assert_frame_equal
 
-sensor = pl.scan_parquet(cfg["inputs"]["sensor_parquet"])
-sleep = pl.scan_parquet(cfg["inputs"]["sleep_parquet"])
-users = pl.scan_parquet(cfg["inputs"]["users_parquet"])
-
-sensor.collect_schema()
+report = pl.read_parquet(config["outputs"]["report_parquet"])
+report_csv = pl.read_csv(config["outputs"]["report_csv"], schema_overrides=report.schema)
+assert_frame_equal(report, report_csv)
+assert report.select((pl.col("n_pairs") <= pl.col("n_nights_with_sensor")).all()).item()
+assert report.select((pl.col("n_nights_with_sensor") <= pl.col("n_nights")).all()).item()
+display(report)
 ```
 
-## 3) Transform phase (keys → aggregate → joins)
+## Account for the nights without paired values
 
-We’ll:
-
-1. filter the big sensor table early
-2. derive `user_id` + `date` so it can join to `sleep_diary`
-3. aggregate to one row per user-night (this keeps the join small)
+The report counts diary nights, nights with usable sensor segments, and nights that have both diary efficiency and measured SDNN. Check whether any sensor night is missing SDNN before attributing the second gap to the diary.
 
 ```python
-from datetime import datetime
+from runpy import run_path
 
-start_dt = datetime.fromisoformat(cfg["filters"]["start_date"])
-missingness_max = float(cfg["filters"]["missingness_max"])
+functions = run_path("03a_batch_report.py")
+diary = functions["scan_eligible_diary"](config)
+eligible = diary.select(pl.len()).collect(engine="streaming").item()
+roster = functions["build_night_roster"](config)
+sensor_without_sdnn = roster.select(
+    ((pl.col("num_segments") > 0) & pl.col("night_mean_sdnn").is_null()).sum()
+).collect(engine="streaming").item()
+assert sensor_without_sdnn == 0
 
-sensor_keyed = (
-    sensor
-    .filter(pl.col("missingness_score") <= missingness_max)
-    .filter(pl.col("ts_start") >= start_dt)
-    .with_columns(
-        pl.concat_str([pl.lit("USER-"), pl.col("device_id").str.split("-").list.get(1)]).alias("user_id"),
-        pl.col("ts_start").dt.date().alias("date"),
-        pl.col("ts_start").dt.hour().alias("hour"),
-    )
-)
-
-sensor_night = sensor_keyed.filter((pl.col("hour") >= 22) | (pl.col("hour") <= 6)).select(
-    ["user_id", "date", "heart_rate", "hrv_sdnn", "hrv_rmssd", "steps"]
-)
-
-nightly = sensor_night.group_by(["user_id", "date"]).agg(
-    [
-        pl.len().alias("num_segments"),
-        pl.mean("heart_rate").alias("night_mean_hr"),
-        pl.mean("hrv_sdnn").alias("night_mean_sdnn"),
-        pl.mean("hrv_rmssd").alias("night_mean_rmssd"),
-        pl.sum("steps").alias("night_steps"),
-    ]
-)
-
-joined = (
-    sleep.select(["user_id", "date", "sleep_efficiency"])
-    .join(nightly, on=["user_id", "date"], how="inner")
-    .join(users.select(["user_id", "age", "gender", "occupation"]), on="user_id", how="left")
-)
-
-report = (
-    joined.group_by(["occupation", "gender"]).agg(
-        [
-            pl.len().alias("n_nights"),
-            pl.mean("sleep_efficiency").alias("avg_sleep_efficiency"),
-            pl.mean("night_mean_sdnn").alias("avg_night_sdnn"),
-            pl.corr("sleep_efficiency", "night_mean_sdnn").alias("corr_sleep_sdnn"),
-        ]
-    )
-    .sort(["occupation", "gender"])
-)
-
-print(report.explain())
-```
-
-## 4) Materialize phase (streaming collect + write artifacts)
-
-```python
-out = report.collect(engine="streaming")
-
-parquet_path = Path(cfg["outputs"]["report_parquet"])
-csv_path = Path(cfg["outputs"]["report_csv"])
-
-parquet_path.parent.mkdir(parents=True, exist_ok=True)
-out.write_parquet(parquet_path)
-out.write_csv(csv_path)
-
-out.head(10)
-```
-
-## 5) Quick validation
-
-```python
-assert out.height > 0
-assert {"occupation", "gender", "n_nights"}.issubset(set(out.columns))
-assert out["n_nights"].min() > 0
-assert out["avg_sleep_efficiency"].is_finite().all()
-assert out["avg_night_sdnn"].is_finite().all()
-"OK: output looks sane"
-```
-
-
-Watch the logs:
-
-- “Scanning inputs lazily…” (load phase)
-- “Plan summary…” (transform phase)
-- “Collecting with streaming engine…” (materialize phase)
-- “Writing …parquet / …csv” (artifact emission)
-
-## 3) Confirm artifacts exist
-
-```bash
-ls -lh outputs/
-```
-
-Expected:
-
-- `outputs/sleep_hrv_report.parquet`
-- `outputs/sleep_hrv_report.csv`
-
-## 4) Validate the output (fast sanity checks)
-
-Run this immediately after the pipeline finishes:
-
-```bash
-uv run python - <<'PY'
-import polars as pl
-
-df = pl.read_parquet("outputs/sleep_hrv_report.parquet")
-print(df.head())
-
-assert df.height > 0
-assert {"occupation", "gender", "n_nights"}.issubset(set(df.columns))
-assert df["n_nights"].min() > 0
-
-# Basic plausibility checks (not strict scientific claims)
-assert df["avg_sleep_efficiency"].is_finite().all()
-assert df["avg_night_sdnn"].is_finite().all()
-
-print("OK: output looks sane")
-PY
-```
-
-## Visual: group summary
-
-```python
-import polars as pl
-import altair as alt
-
-report = pl.read_parquet("outputs/sleep_hrv_report.parquet")
-report.head()
+n_diary, n_sensor, n_pairs = report.select(
+    pl.col("n_nights", "n_nights_with_sensor", "n_pairs").sum()
+).row(0)
+assert n_diary == eligible
+display(pl.DataFrame({
+    "status": ["No usable sensor segments", "Sensor data, no diary efficiency", "Both measurements"],
+    "nights": [n_diary - n_sensor, n_sensor - n_pairs, n_pairs],
+}))
 ```
 
 ```python
-chart_df = report.to_pandas()
-
-alt.Chart(chart_df).mark_bar().encode(
-    x=alt.X("occupation:N", sort=None),
-    y=alt.Y("avg_night_sdnn:Q", title="Avg night SDNN"),
-    color="gender:N",
-    tooltip=["n_nights", "avg_sleep_efficiency", "avg_night_sdnn"],
-).properties(width=700, height=300)
+coverage = report.group_by("occupation").agg(
+    pl.sum("n_nights").alias("Diary nights"),
+    pl.sum("n_nights_with_sensor").alias("Nights with sensor"),
+    pl.sum("n_pairs").alias("Paired values"),
+).sort("occupation")
+positions = range(coverage.height)
+fig, ax = plt.subplots(figsize=(9, 3))
+for offset, name in zip([-0.25, 0.0, 0.25], coverage.columns[1:]):
+    ax.bar([i + offset for i in positions], coverage[name], width=0.24, label=name)
+ax.set_xticks(list(positions), coverage["occupation"], rotation=20)
+ax.set_ylabel("Nights")
+ax.legend()
+plt.tight_layout()
+plt.show()
 ```
 
-## Checkpoints
-
-- The script logs the query plan and output paths.
-- The parquet output has one row per `(occupation, gender)` group.
-- The report includes both sleep and physiology columns.
+Checkpoint. The 12 report groups account for 1,050 nights. Of those, 62 have no usable sensor segments and 46 have usable sensor data but no diary efficiency. Ask the sensor team to investigate the larger gap first. The correlations describe the 942 paired nights within their respective groups.

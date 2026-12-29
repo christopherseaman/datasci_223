@@ -1,212 +1,107 @@
-"""
-Tests for Neural Network Assignment
-
-Tests verify:
-1. Output files exist with correct structure
-2. Models achieve reasonable performance thresholds
-3. CNN outperforms Dense baseline
-4. Training history plots were generated
-"""
-
-import pytest
+"""Check the saved reports against the published test split."""
+import csv
 import json
-import os
-import numpy as np
-import pandas as pd
+import math
+from pathlib import Path
 
-OUTPUT_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "output")
+from PIL import Image, ImageChops
+import pytest
+from sklearn.datasets import load_digits
+from sklearn.metrics import confusion_matrix
+from sklearn.model_selection import train_test_split
+
+OUTPUT = Path(__file__).resolve().parents[2] / "output"
+LABELS = range(10)
 
 
-class TestPart1:
-    """Test Part 1: Dense Baseline on CIFAR-10"""
-
-    def test_part1_output_exists(self):
-        """part1_results.json was created."""
-        path = os.path.join(OUTPUT_DIR, "part1_results.json")
-        assert os.path.exists(path), (
-            "part1_results.json should exist. Run the assignment notebook first."
+@pytest.fixture(scope="module")
+def predictions():
+    path = OUTPUT / "held_out_predictions.csv"
+    assert path.is_file(), "Save output/held_out_predictions.csv after both models are frozen."
+    with path.open(newline="", encoding="utf-8-sig") as handle:
+        reader = csv.DictReader(handle)
+        required = {"test_index", "true_label", "dense_label", "cnn_label"}
+        columns = reader.fieldnames or []
+        assert all(columns.count(name) == 1 for name in required), (
+            f"The CSV needs exactly one of each of these columns: {sorted(required)}."
         )
+        try:
+            rows = [{key: int(row[key]) for key in required} for row in reader]
+        except (TypeError, ValueError):
+            pytest.fail("Each index and label must be an integer.")
 
-    def test_part1_has_required_keys(self):
-        """part1_results.json has accuracy and confusion_matrix."""
-        path = os.path.join(OUTPUT_DIR, "part1_results.json")
-        if not os.path.exists(path):
-            pytest.skip("part1_results.json not found")
-
-        with open(path) as f:
-            results = json.load(f)
-
-        assert "accuracy" in results, "Results should contain 'accuracy'"
-        assert "confusion_matrix" in results, "Results should contain 'confusion_matrix'"
-
-    def test_part1_accuracy_threshold(self):
-        """Dense model achieves >20% accuracy on CIFAR-10."""
-        path = os.path.join(OUTPUT_DIR, "part1_results.json")
-        if not os.path.exists(path):
-            pytest.skip("part1_results.json not found")
-
-        with open(path) as f:
-            results = json.load(f)
-
-        assert results["accuracy"] > 0.20, (
-            f"Dense model should achieve >20% accuracy on CIFAR-10 (random is 10%), got {results['accuracy']:.2%}"
-        )
-
-    def test_part1_confusion_matrix_shape(self):
-        """Confusion matrix is 10x10 for 10-class classification."""
-        path = os.path.join(OUTPUT_DIR, "part1_results.json")
-        if not os.path.exists(path):
-            pytest.skip("part1_results.json not found")
-
-        with open(path) as f:
-            results = json.load(f)
-
-        cm = np.array(results["confusion_matrix"])
-        assert cm.shape == (10, 10), f"Confusion matrix should be 10x10, got {cm.shape}"
+    _, truth = load_digits(return_X_y=True)
+    _, expected_indices = train_test_split(
+        range(len(truth)), test_size=0.20, random_state=42, stratify=truth,
+    )
+    indices = {row["test_index"] for row in rows}
+    assert len(indices) == len(rows), "Save one row per test image. Duplicate indices were found."
+    assert indices == set(expected_indices), "Export the same 360 held-out test indices from the supplied split."
+    assert all(row["true_label"] == truth[row["test_index"]] for row in rows), (
+        "A true label disagrees with the digit at its test index."
+    )
+    assert all(row[key] in LABELS for row in rows for key in ("dense_label", "cnn_label")), (
+        "Both prediction columns must use labels 0 through 9."
+    )
+    return rows
 
 
-class TestPart2:
-    """Test Part 2: CNN on CIFAR-10"""
-
-    def test_part2_output_exists(self):
-        """part2_results.json was created."""
-        path = os.path.join(OUTPUT_DIR, "part2_results.json")
-        assert os.path.exists(path), (
-            "part2_results.json should exist. Run the assignment notebook first."
-        )
-
-    def test_part2_has_required_keys(self):
-        """part2_results.json has accuracy and confusion_matrix."""
-        path = os.path.join(OUTPUT_DIR, "part2_results.json")
-        if not os.path.exists(path):
-            pytest.skip("part2_results.json not found")
-
-        with open(path) as f:
-            results = json.load(f)
-
-        assert "accuracy" in results, "Results should contain 'accuracy'"
-        assert "confusion_matrix" in results, "Results should contain 'confusion_matrix'"
-
-    def test_part2_accuracy_threshold(self):
-        """CNN achieves >55% accuracy on CIFAR-10."""
-        path = os.path.join(OUTPUT_DIR, "part2_results.json")
-        if not os.path.exists(path):
-            pytest.skip("part2_results.json not found")
-
-        with open(path) as f:
-            results = json.load(f)
-
-        assert results["accuracy"] > 0.55, (
-            f"CNN should achieve >55% accuracy on CIFAR-10, got {results['accuracy']:.2%}"
-        )
-
-    def test_part2_confusion_matrix_shape(self):
-        """Confusion matrix is 10x10 for 10-class classification."""
-        path = os.path.join(OUTPUT_DIR, "part2_results.json")
-        if not os.path.exists(path):
-            pytest.skip("part2_results.json not found")
-
-        with open(path) as f:
-            results = json.load(f)
-
-        cm = np.array(results["confusion_matrix"])
-        assert cm.shape == (10, 10), f"Confusion matrix should be 10x10, got {cm.shape}"
-
-    def test_part2_comparison_exists(self):
-        """part2_comparison.csv was created."""
-        path = os.path.join(OUTPUT_DIR, "part2_comparison.csv")
-        assert os.path.exists(path), "part2_comparison.csv should exist."
-
-    def test_part2_comparison_columns(self):
-        """Comparison CSV has model and accuracy columns."""
-        path = os.path.join(OUTPUT_DIR, "part2_comparison.csv")
-        if not os.path.exists(path):
-            pytest.skip("part2_comparison.csv not found")
-
-        df = pd.read_csv(path)
-        required = {"model", "accuracy"}
-        assert required.issubset(set(df.columns)), (
-            f"Comparison should have columns {required}, got {set(df.columns)}"
-        )
-
-    def test_part2_cnn_beats_dense(self):
-        """CNN accuracy is higher than Dense accuracy."""
-        path = os.path.join(OUTPUT_DIR, "part2_comparison.csv")
-        if not os.path.exists(path):
-            pytest.skip("part2_comparison.csv not found")
-
-        df = pd.read_csv(path)
-        dense_acc = df[df["model"] == "Dense"]["accuracy"].values
-        cnn_acc = df[df["model"] == "CNN"]["accuracy"].values
-        if len(dense_acc) == 0 or len(cnn_acc) == 0:
-            pytest.skip("Comparison CSV missing Dense or CNN row")
-
-        assert cnn_acc[0] > dense_acc[0], (
-            f"CNN ({cnn_acc[0]:.2%}) should beat Dense ({dense_acc[0]:.2%})"
-        )
-
-    def test_part2_training_history_exists(self):
-        """Training history plot was created and has content."""
-        path = os.path.join(OUTPUT_DIR, "part2_training_history.png")
-        assert os.path.exists(path), "part2_training_history.png should exist."
-        size = os.path.getsize(path)
-        assert size > 1000, (
-            f"Training history plot seems too small ({size} bytes), may be corrupted"
-        )
+def test_held_out_predictions(predictions):
+    assert predictions
 
 
-class TestPart3:
-    """Test Part 3: LSTM on ECG5000"""
+@pytest.mark.parametrize("name", ["dense", "cnn"])
+def test_model_results(name, predictions):
+    path = OUTPUT / f"{name}_results.json"
+    assert path.is_file(), f"Save {path.name} after evaluating the {name} model on the held-out rows."
+    record = json.loads(path.read_text(encoding="utf-8"))
+    truth = [row["true_label"] for row in predictions]
+    predicted = [row[f"{name}_label"] for row in predictions]
+    expected = confusion_matrix(truth, predicted, labels=list(LABELS)).tolist()
+    assert record.get("confusion_matrix") == expected, (
+        f"{name}: the matrix must count the same true/predicted pairs as the CSV, in digit order 0–9."
+    )
+    accuracy = record.get("accuracy")
+    assert type(accuracy) in (float, int) and 0 <= accuracy <= 1 and math.isclose(
+        accuracy, sum(expected[i][i] for i in LABELS) / len(truth), abs_tol=0.0005,
+    ), f"{name}: accuracy must agree with the diagonal sum divided by 360."
+    assert accuracy >= 0.5, (
+        f"{name}: accuracy was {accuracy:.1%}. A fitted digit classifier should correctly classify "
+        "at least half of the test images. Check model fitting and prediction axes."
+    )
 
-    def test_part3_output_exists(self):
-        """part3_results.json was created."""
-        path = os.path.join(OUTPUT_DIR, "part3_results.json")
-        assert os.path.exists(path), (
-            "part3_results.json should exist. Run the assignment notebook first."
-        )
 
-    def test_part3_has_required_keys(self):
-        """part3_results.json has accuracy and confusion_matrix."""
-        path = os.path.join(OUTPUT_DIR, "part3_results.json")
-        if not os.path.exists(path):
-            pytest.skip("part3_results.json not found")
+@pytest.mark.parametrize("name", ["validation_loss.png", "confused_pair.png"])
+def test_readable_figure(name):
+    path = OUTPUT / name
+    assert path.is_file(), f"Save output/{name} after plotting."
+    try:
+        with Image.open(path) as image:
+            assert image.format == "PNG", f"{name} is not a PNG file."
+            rgb = image.convert("RGB")
+    except OSError:
+        pytest.fail(f"{name} could not be opened. Re-export it with Matplotlib.")
+    background = Image.new("RGB", rgb.size, rgb.getpixel((0, 0)))
+    assert ImageChops.difference(rgb, background).getbbox(), f"{name} contains one solid color."
 
-        with open(path) as f:
-            results = json.load(f)
 
-        assert "accuracy" in results, "Results should contain 'accuracy'"
-        assert "confusion_matrix" in results, "Results should contain 'confusion_matrix'"
-
-    def test_part3_accuracy_threshold(self):
-        """LSTM achieves >85% accuracy on ECG5000."""
-        path = os.path.join(OUTPUT_DIR, "part3_results.json")
-        if not os.path.exists(path):
-            pytest.skip("part3_results.json not found")
-
-        with open(path) as f:
-            results = json.load(f)
-
-        assert results["accuracy"] > 0.85, (
-            f"LSTM should achieve >85% accuracy on ECG5000, got {results['accuracy']:.2%}"
-        )
-
-    def test_part3_confusion_matrix_shape(self):
-        """Confusion matrix is 5x5 for 5-class classification."""
-        path = os.path.join(OUTPUT_DIR, "part3_results.json")
-        if not os.path.exists(path):
-            pytest.skip("part3_results.json not found")
-
-        with open(path) as f:
-            results = json.load(f)
-
-        cm = np.array(results["confusion_matrix"])
-        assert cm.shape == (5, 5), f"Confusion matrix should be 5x5, got {cm.shape}"
-
-    def test_part3_training_history_exists(self):
-        """Training history plot was created and has content."""
-        path = os.path.join(OUTPUT_DIR, "part3_training_history.png")
-        assert os.path.exists(path), "part3_training_history.png should exist."
-        size = os.path.getsize(path)
-        assert size > 1000, (
-            f"Training history plot seems too small ({size} bytes), may be corrupted"
-        )
+def test_error_notes(predictions):
+    path = OUTPUT / "error_notes.md"
+    assert path.is_file(), "Save the class pair and a short interpretation in output/error_notes.md."
+    lines = path.read_text(encoding="utf-8").strip().splitlines()
+    assert lines, "Start error_notes.md with the four integers described in the handout."
+    heading, *body = lines
+    fields = heading.split(",")
+    try:
+        truth, wrong, dense_count, cnn_count = map(int, fields)
+    except ValueError:
+        pytest.fail("Write the first line as true_label,wrong_label,dense_count,cnn_count using four integers.")
+    assert truth in LABELS and wrong in LABELS and truth != wrong, "Choose one off-diagonal class pair."
+    expected = [
+        sum(row["true_label"] == truth and row[f"{name}_label"] == wrong for row in predictions)
+        for name in ("dense", "cnn")
+    ]
+    assert [dense_count, cnn_count] == expected and sum(expected) > 0, (
+        f"For truth {truth} predicted as {wrong}, the CSV shows Dense {expected[0]}, CNN {expected[1]}."
+    )
+    assert any(line.strip() for line in body), "Describe a visible detail in the examples below the counts."

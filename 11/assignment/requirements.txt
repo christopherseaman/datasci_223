@@ -1,0 +1,4 @@
+altair==5.5.0
+pandas==2.2.3
+vl-convert-python==1.8.0
+pytest==9.2.0

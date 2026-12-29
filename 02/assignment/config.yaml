@@ -1,6 +1,4 @@
 data:
-  size: "medium"
-  dir: "data"
   patients_path: "data/patients.parquet"
   sites_path: "data/sites.parquet"
   events_path: "data/events.parquet"
@@ -9,8 +7,10 @@ data:
   diabetes_prefix: "E11"
 
 outputs:
+  dx_evidence_csv: "outputs/site_dx_evidence.csv"
   dx_summary_parquet: "outputs/site_dx_prevalence.parquet"
   dx_summary_csv: "outputs/site_dx_prevalence.csv"
+  review_site_csv: "outputs/site_dx_review.csv"
 
 processing:
   min_patients_per_site: 5

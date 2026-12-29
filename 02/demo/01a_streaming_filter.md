@@ -1,232 +1,114 @@
-# 01a_streaming_filter: Polars scan + streaming collect
+# Demo 1. Audit the wearable feed behind the draft
 
-Goal: generate a realistic (but synthetic) wearable dataset and use Polars *lazy scans* to filter and aggregate without ever materializing the full table in memory.
+Noor's draft says 1,043 of 1,050 diary nights have usable sensor data. Before she clears the report, check what the wearable feed actually counts. Keep segments from January 15 onward with a missingness score of 0.35 or less. Inspect the first hours of January 15 before deciding how those segments link to the diary.
 
-This demo is intentionally boring-data-science: scan → filter → select → group_by → collect(engine="streaming") → write Parquet.
-
-## Prereqs
-
-- From repo root: `uv pip install -r requirements.txt`
-
-## Data setup
-
-We’ll create `data/` and `outputs/`, then generate the synthetic dataset if it’s missing.
+Run this notebook from top to bottom in Colab or local Jupyter. It installs the demo dependencies. When the source files are absent, it fetches them and generates the synthetic wearable tables locally.
 
 ```python
+%pip install -q "polars==1.35.2" "numpy>=1.26,<3" "PyYAML>=6,<7" "Faker>=20,<41"
+```
+
+```python
+from os import environ
 from pathlib import Path
+import subprocess
+import sys
+from urllib.request import urlopen
+
 import polars as pl
-import pandas as pd
-import altair as alt
-import time
-from generate_demo_data import generate_dataset
 
-Path("data").mkdir(parents=True, exist_ok=True)
-Path("outputs").mkdir(parents=True, exist_ok=True)
+upstream = "https://raw.githubusercontent.com/christopherseaman/datasci_223"
+published = f"{upstream}/main/02/demo"
+original_inputs = f"{upstream}/cb57dc999520373c63f206d9b80152dc0a69b8e8/02/demo"
+assets = {
+    "generate_demo_data.py": published,
+    "data_dictionary.yaml": original_inputs,
+}
 
-sensor_dir = Path("data/sensor_hrv")
-if not sensor_dir.exists() or not list(sensor_dir.glob("*.parquet")):
-    generate_dataset(rows=1_000_000, output_dir="data")
-```
+for filename, release in assets.items():
+    path = Path(filename)
+    if not path.exists():
+        with urlopen(f"{environ.get('DATASCI_223_DEMO_URL', release)}/{filename}", timeout=30) as response:
+            path.write_bytes(response.read())
 
-You should now have:
-
-- `data/sensor_hrv/part-*.parquet`
-- `data/sleep_diary.parquet`
-- `data/user_profile.parquet`
-
-## Steps
-
-```python
-from pathlib import Path
-
-sensor_dir = Path("data/sensor_hrv")
-required_files = [
-    Path("data/sleep_diary.parquet"),
-    Path("data/user_profile.parquet"),
+sensor_files = Path("data/sensor_hrv")
+available = [
+    any(sensor_files.glob("*.parquet")),
+    Path("data/sleep_diary.parquet").is_file(),
+    Path("data/user_profile.parquet").is_file(),
 ]
-
-missing_files = [p for p in required_files if not p.exists()]
-sensor_parts = list(sensor_dir.glob("*.parquet"))
-
-if missing_files or not sensor_parts:
-    raise FileNotFoundError(
-        "Missing demo data.\n"
-        f"- Missing files: {', '.join(str(p) for p in missing_files) if missing_files else '(none)'}\n"
-        f"- Sensor parts found: {len(sensor_parts)}\n"
-        "Run: uv run python generate_demo_data.py --size small --output-dir data"
+if any(available) and not all(available):
+    raise FileNotFoundError("The local wearable dataset is incomplete. Use a fresh notebook folder.")
+if not any(available):
+    subprocess.run(
+        [sys.executable, "generate_demo_data.py", "--rows", "150000", "--output-dir", "data"],
+        check=True,
     )
+
+Path("outputs").mkdir(exist_ok=True)
 ```
 
-### 1) Scan the big table lazily
+
+## Size the input before deciding how to read it
+
+Decode 10,000 rows from the first Parquet part. Scale the DataFrame size by the full row count and compare that estimate with the total size of the compressed files.
 
 ```python
+parts = sorted(sensor_files.glob("*.parquet"))
+sample = pl.read_parquet(parts[0], n_rows=10_000)
 sensor = pl.scan_parquet("data/sensor_hrv/*.parquet")
+n_input = sensor.select(pl.len()).collect(engine="streaming").item()
+
+disk_bytes = sum(part.stat().st_size for part in parts)
+decoded_bytes = sample.estimated_size() * n_input / sample.height
+display(pl.DataFrame({
+    "size": ["Compressed files", "Decoded full table (estimated)"],
+    "MiB": [round(disk_bytes / 1024**2, 2), round(decoded_bytes / 1024**2, 2)],
+}))
+```
+
+The estimate depends on how representative the sampled rows are. It describes the decoded input alone. A join or a sort can require additional memory. The teaching feed fits in RAM. For a larger feed, keep the same lazy plan and inspect its projection and filter before choosing what to collect.
+
+## Scan and inspect
+
+```python
+from datetime import datetime
+
 print(sensor.collect_schema())
+after_cutoff = sensor.filter(pl.col("ts_start") >= datetime(2024, 1, 15))
+selected = after_cutoff.filter(pl.col("missingness_score") <= 0.35).select(
+    "ts_start", "heart_rate"
+)
+print(selected.explain())
 ```
 
-Key point: `scan_parquet` builds a query plan; it does not load the full table.
-
-We’ll start with a quick schema preview and then immediately move into a lazy filter + aggregation so we can keep memory bounded.
-
-### 2) Filter + project early (predicate/projection pushdown)
+Locate the projection and the filter in the optimized scan. The plan uses three source columns, including the quality score, and keeps two in the output. Collect counts before and after the filters.
 
 ```python
-query = (
-    pl.scan_parquet("data/sensor_hrv/*.parquet")
-    .filter(pl.col("missingness_score") <= 0.35)
-    .filter(pl.col("ts_start") >= pl.datetime(2024, 1, 15))
-    .select([
-        "device_id",
-        pl.col("ts_start").dt.date().alias("date"),
-        "heart_rate",
-        "hrv_sdnn",
-        "steps",
-    ])
+n_after_cutoff = after_cutoff.select(pl.len()).collect(engine="streaming").item()
+n_selected = selected.select(pl.len()).collect(engine="streaming").item()
+first_morning = (
+    selected.filter(pl.col("ts_start") < datetime(2024, 1, 15, 7))
+    .select(pl.len())
+    .collect(engine="streaming")
+    .item()
 )
-
-print(query.explain())
+display(pl.DataFrame({
+    "stage": ["Full feed", "From January 15", "Pass quality check", "First morning only"],
+    "segments": [n_input, n_after_cutoff, n_selected, first_morning],
+}))
 ```
 
-### 3) Aggregate to a daily summary and stream the collect
+The sample has 150,000 segments. Of the 89,983 after the cutoff, 58,865 pass the quality check. The first morning contributes 137 usable segments. The diary uses the date when a participant went to bed. The 137 segments arrived after midnight, during nights that started on January 14.
+
+Write the filtered segment extract without collecting all its rows into a DataFrame.
 
 ```python
-daily = (
-    query
-    .group_by(["device_id", "date"])
-    .agg([
-        pl.len().alias("num_segments"),
-        pl.mean("heart_rate").alias("mean_hr"),
-        pl.mean("hrv_sdnn").alias("mean_sdnn"),
-        pl.sum("steps").alias("steps_sum"),
-    ])
-    .sort(["device_id", "date"])
-)
-
-result = daily.collect(engine="streaming")
-Path("outputs").mkdir(parents=True, exist_ok=True)
-result.write_parquet("outputs/daily_device_summary.parquet")
-result.head()
+path = "outputs/selected_heart_rates.parquet"
+selected.sink_parquet(path)
+extract = pl.scan_parquet(path)
+assert extract.collect_schema().names() == ["ts_start", "heart_rate"]
+assert extract.select(pl.len()).collect(engine="streaming").item() == n_selected
 ```
 
-## Checkpoints
-
-- `outputs/daily_device_summary.parquet` exists
-- `result.height > 0`
-- `num_segments` looks like "a day of 5-min windows" (usually a couple hundred)
-
-## Visual: a single device over time
-
-A quick inline plot makes the aggregation feel real. We’ll look at one device’s daily `mean_hr`.
-
-```python
-
-one = (
-    result
-    .filter(result["device_id"] == result["device_id"][0])
-    .select(["date", "mean_hr"])
-)
-
-alt.Chart(one.to_pandas()).mark_line().encode(
-    x="date:T",
-    y=alt.Y("mean_hr:Q", title="Daily mean HR"),
-).properties(width=700, height=250)
-```
-
-## 4) Polars vs pandas (same task)
-
-We’ll compute the *same* daily summary in two ways:
-
-- **Polars**: scan Parquet parts lazily, then `collect(engine="streaming")`
-- **pandas**: read Parquet via `pyarrow` (with pushdown) and groupby in memory
-
-This isn’t to “dunk on pandas” — it’s to show what changes when you move from eager, row-wise workflows to columnar scans + query planning.
-
-We’ll time a *real action* (filter + groupby) on the same dataset.
-
-### 4a) Polars timing (Parquet scan → streaming aggregate)
-
-```python
-polars_t0 = time.perf_counter()
-polars_out = daily.collect(engine="streaming")
-polars_t1 = time.perf_counter()
-
-polars_seconds = polars_t1 - polars_t0
-print(f"polars: {polars_out.height:,} rows in {polars_seconds:.2f}s")
-print(f"polars result size (estimated): {polars_out.estimated_size('mb'):.2f} MB")
-```
-
-### 4b) pandas timing (Parquet read via pyarrow → in-memory groupby)
-
-This shows what pandas can do today when it uses `pyarrow` for Parquet I/O:
-
-- **projection pushdown** via `columns=[...]`
-- **predicate pushdown** via `filters=[...]`
-
-…but once the filtered data is in a pandas `DataFrame`, the groupby is still an in-memory operation.
-
-```python
-pd_t0 = time.perf_counter()
-
-# Note: pandas delegates Parquet reading to pyarrow.
-# Using filters/columns keeps the materialized pandas DataFrame smaller.
-df = pd.read_parquet(
-    "data/sensor_hrv",
-    engine="pyarrow",
-    columns=["device_id", "ts_start", "heart_rate", "hrv_sdnn", "steps", "missingness_score"],
-    filters=[
-        ("missingness_score", "<=", 0.35),
-        ("ts_start", ">=", pd.Timestamp("2024-01-15")),
-    ],
-)
-
-df["date"] = df["ts_start"].dt.date
-
-pd_out = (
-    df
-    .groupby(["device_id", "date"], as_index=False)
-    .agg(
-        num_segments=("heart_rate", "size"),
-        mean_hr=("heart_rate", "mean"),
-        mean_sdnn=("hrv_sdnn", "mean"),
-        steps_sum=("steps", "sum"),
-    )
-    .sort_values(["device_id", "date"])
-)
-
-pd_t1 = time.perf_counter()
-
-pandas_seconds = pd_t1 - pd_t0
-pandas_mem_mb = df.memory_usage(deep=True).sum() / (1024**2)
-print(f"pandas: {len(pd_out):,} rows in {pandas_seconds:.2f}s")
-print(f"pandas input memory: {pandas_mem_mb:.2f} MB")
-```
-
-## Visual: timing comparison
-
-```python
-bench = pl.DataFrame(
-    {
-        "engine": ["polars (streaming)", "pandas (pyarrow + in-mem groupby)"],
-        "seconds": [polars_seconds, pandas_seconds],
-        "memory_mb": [polars_out.estimated_size('mb'), pandas_mem_mb],
-    }
-)
-
-time_chart = alt.Chart(bench).mark_bar().encode(
-    x=alt.X("engine:N", title=None),
-    y=alt.Y("seconds:Q", title="Time (seconds)"),
-).properties(width=320, height=250, title="Execution Time")
-
-mem_chart = alt.Chart(bench).mark_bar().encode(
-    x=alt.X("engine:N", title=None),
-    y=alt.Y("memory_mb:Q", title="Memory (MB)"),
-).properties(width=320, height=250, title="Memory Usage")
-
-time_chart | mem_chart
-```
-
-## Checkpoints
-
-- Polars and pandas produce the same number of output rows.
-- You can explain why Polars stays lazy until `.collect(...)`.
-- You can explain why pandas must materialize a DataFrame before groupby (even if Parquet pushdown reduces the amount it reads).
+Checkpoint. Verify that the extract contains 58,865 segments and two columns. Mark the 137 early-morning segments as a reason to check the draft's date key before reporting night coverage.

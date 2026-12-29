@@ -1,6 +1,2 @@
-duckdb
-duckdb-engine
-jupysql
-pandas
-altair
-plotly
+pandas>=2,<4
+matplotlib>=3.7,<4

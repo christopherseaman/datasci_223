@@ -1,36 +1,22 @@
-# Lecture 08 Demos: LLM Applications & Workflows
+# Lecture 08 demos: LLM applications and workflows
 
-## Setup
-
-```bash
-pip install -r requirements.txt
-```
-
-### API Key
-
-Demos 1-3 require an LLM API key. Copy the example and add your key:
-
-```bash
-cp example.env .env
-# Edit .env with your OPENROUTER_API_KEY or OPENAI_API_KEY
-```
-
-### Convert to Notebooks
-
-```bash
-jupytext --to notebook *.md
-```
+The three demos target Python 3.12. After their dependency install, the default runs use the embedded release and need no external model service. A scripted model stands in for a remote LLM, so traces demonstrate harness behavior without credentials or paid calls.
 
 ## Demos
 
-| Demo | File | Topics |
-|:---|:---|:---|
-| 1 | `01_agents.md` | Agents SDK, specialized agents (diagnostician, pharmacist, summarizer), structured output (`output_type`) |
-| 2 | `02_rag_pipeline.md` | Clinical knowledge base, ChromaDB, RAG pipeline (embed/retrieve/augment/generate), citations, function calling (tool use + structured output), MCP server/client |
-| 3 | `03_workflows.md` | Prompt chaining, PHI guardrails, deterministic steps, failure modes, combined pipeline |
+| Demo | Source | Colab | Focus |
+| --- | --- | --- | --- |
+| 1 | [`01_agents.md`](01_agents.md) | [open](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/main/08/demo/01_agents.ipynb) | Fixed shipment workflow and reconstructed context |
+| 2 | [`02_rag_pipeline.md`](02_rag_pipeline.md) | [open](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/main/08/demo/02_rag_pipeline.ipynb) | Retrieval, source IDs, and missing evidence |
+| 3 | [`03_workflows.md`](03_workflows.md) | [open](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/main/08/demo/03_workflows.ipynb) | Fixed versus adaptive traces, permissions, and turn limits |
 
-## Requirements
+## Local run
 
-- Python 3.11+
-- API key (OpenRouter or OpenAI)
-- Node.js/npx (optional, for MCP server demo in Demo 2)
+```bash
+python -m pip install -r requirements.txt
+jupyter nbconvert --to notebook --execute 01_agents.ipynb --output /tmp/01_agents.executed.ipynb
+```
+
+The Markdown files are the reviewable sources. Run `python3 sync_notebooks.py` after changing `agent_harness.py` or a Markdown source; the script regenerates each notebook and embeds that exact helper source. No API key, Node process, remote database, or mutable download is required.
+
+Demo 3 includes an optional provider-backed comparison. Install `openai-agents`, supply an API key, then set `LIVE` to True to try the same synthetic S-106 case. The notebook displays the returned tool calls and answer. The saved classroom run uses scripted proposals.

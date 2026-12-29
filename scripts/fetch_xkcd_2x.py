@@ -2,7 +2,7 @@
 """Fetch XKCD images via the xkcd JSON API, preferring 2x versions.
 
 Usage:
-    ./scripts/fetch_xkcd_2x.py [--lecture 02 | --outdir lectures/02/media] <id[:filename]> [...]
+    ./scripts/fetch_xkcd_2x.py [--lecture 02 | --outdir 02/media] <id[:filename]> [...]
 Example:
     ./scripts/fetch_xkcd_2x.py --lecture 07 1619 2237:xkcd_ai_hiring.png
 
@@ -28,7 +28,7 @@ def _resolve_target_dir(outdir: Path | None, lecture: str | None) -> Path:
     if outdir is not None:
         return outdir
     if lecture is not None:
-        return REPO_ROOT / "lectures" / lecture / "media"
+        return REPO_ROOT / lecture / "media"
     return Path.cwd()
 
 
@@ -100,7 +100,7 @@ def _parse_cli(argv: list[str]) -> tuple[list[str], Path | None, str | None]:
     )
     parser.add_argument(
         "--lecture", default=None,
-        help="Two-digit lecture folder (e.g., 02) → lectures/02/media.",
+        help="Two-digit lecture folder (e.g., 02) → 02/media.",
     )
     parser.add_argument(
         "comics", nargs="+",
@@ -125,7 +125,7 @@ def main(argv: list[str]) -> None:
     if outdir is None and lecture is None:
         print(
             f"Defaulting output directory to {target_dir}. "
-            "Use --lecture 02 or --outdir lectures/02/media to target a lecture.",
+            "Use --lecture 02 or --outdir 02/media to target a lecture.",
             file=sys.stderr,
         )
     else:

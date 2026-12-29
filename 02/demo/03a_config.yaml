@@ -1,5 +1,5 @@
 # Config for 03a_batch_report.py
-# Run from lectures/02/demo/
+# Run from 02/demo/
 
 inputs:
   sensor_parquet: "data/sensor_hrv/*.parquet"

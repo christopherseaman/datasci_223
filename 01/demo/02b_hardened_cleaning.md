@@ -11,18 +11,29 @@ jupyter:
     name: python3
 ---
 
-# Demo 2b: Hardened Patient Data Cleaning (AFTER defensive programming)
+# Demo 2b. Decide which batches to release
 
-This notebook demonstrates defensive programming patterns:
-- Configuration-driven paths and bounds
-- Schema validation before processing
-- Bounds checking with informative errors
-- Logging to trace execution
-- Pure functions for testability
-
-**Compare to 02a_brittle_cleaning.md** to see what changed.
+Maya wants the source team to know which check held each batch. Run all cells. Write down the first failed field and how many rows the report holds. Use the log to distinguish the number of invalid values from the size of the held batch.
 
 ---
+
+## Standalone setup
+
+```python
+%pip install -q pandas pyyaml matplotlib
+from pathlib import Path
+from urllib.request import urlretrieve
+
+DEMO_DIR = Path(__file__).resolve().parent if "__file__" in globals() else Path.cwd()
+DATA_DIR = DEMO_DIR / "data"
+DATA_DIR.mkdir(exist_ok=True)
+base = "https://raw.githubusercontent.com/christopherseaman/datasci_223/main/01/demo/data"
+for name in ("patient_intake.csv", "patient_intake_missing_height.csv", "patient_intake_bad_values.csv"):
+    if not (DATA_DIR / name).exists():
+        urlretrieve(f"{base}/{name}", DATA_DIR / name)
+if not (DEMO_DIR / "02_config.yaml").exists():
+    urlretrieve("https://raw.githubusercontent.com/christopherseaman/datasci_223/main/01/demo/02_config.yaml", DEMO_DIR / "02_config.yaml")
+```
 
 ## Setup: Load config and initialize logging
 
@@ -32,6 +43,7 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
+import matplotlib.pyplot as plt
 import pandas as pd
 import yaml
 
@@ -49,7 +61,6 @@ logging.basicConfig(
 )
 
 logging.info("Configuration loaded from %s", CONFIG_PATH.name)
-logging.info("Demo directory: %s", DEMO_DIR)
 ```
 
 ---
@@ -89,7 +100,7 @@ def validate_bounds(df: pd.DataFrame, bounds: dict) -> pd.DataFrame:
     Validate numeric columns are within realistic bounds.
 
     Raises:
-        ValueError: If values out of bounds, with details of bad rows
+        ValueError: If numeric values are missing, invalid, or outside the allowed range
     """
     df = df.copy()
 
@@ -97,21 +108,16 @@ def validate_bounds(df: pd.DataFrame, bounds: dict) -> pd.DataFrame:
     numeric_cols = list(bounds.keys())
     df[numeric_cols] = df[numeric_cols].apply(pd.to_numeric, errors="coerce")
 
-    if df[numeric_cols].isna().any().any():
-        bad_rows = df[df[numeric_cols].isna().any(axis=1)]
-        raise ValueError(
-            f"Non-numeric values found in {numeric_cols}\n"
-            f"Problem rows:\n{bad_rows[['patient_id'] + numeric_cols]}"
-        )
+    invalid_rows = df[numeric_cols].isna().any(axis=1).sum()
+    if invalid_rows:
+        raise ValueError(f"Missing or non-numeric values in {invalid_rows} rows across {numeric_cols}")
 
-    # Check bounds for each column
     for col, limits in bounds.items():
         out_of_bounds = ~df[col].between(limits["min"], limits["max"])
         if out_of_bounds.any():
-            bad_rows = df.loc[out_of_bounds, ["patient_id", col]]
             raise ValueError(
-                f"Column '{col}' has values outside [{limits['min']}, {limits['max']}]\n"
-                f"Problem rows:\n{bad_rows}"
+                f"Column '{col}' has {out_of_bounds.sum()} values outside "
+                f"[{limits['min']}, {limits['max']}]"
             )
 
     logging.info("Bounds validation passed for %s", numeric_cols)
@@ -138,7 +144,6 @@ def calculate_bmi(df: pd.DataFrame) -> pd.DataFrame:
         right=False
     )
 
-    logging.info("Calculated BMI for %d patients", len(df))
     return df
 ```
 
@@ -156,7 +161,13 @@ intake_df = load_patient_data(data_path, CONFIG["required_columns"])
 validated_df = validate_bounds(intake_df, CONFIG["bounds"])
 
 # Calculate BMI using pure function
+logging.info("Calculating BMI for %d patients", len(validated_df))
 results_df = calculate_bmi(validated_df)
+
+# Report the configured cutoff separately from category labels.
+cutoff = CONFIG["bmi_thresholds"]["overweight"]
+above_cutoff = results_df["bmi"] > cutoff
+logging.info("Found %d patients strictly above BMI %g", above_cutoff.sum(), cutoff)
 
 # Display results
 results_df[["patient_id", "age", "sex", "bmi", "bmi_category"]].head(10)
@@ -164,104 +175,41 @@ results_df[["patient_id", "age", "sex", "bmi", "bmi_category"]].head(10)
 
 ---
 
-## Test failure modes: observe informative errors
+## Compare accepted and rejected batches
+
+The schema failure stops the missing-height file before calculation. The bounds failure stops the impossible values. Each exception describes the violated contract without listing individual records.
 
 ```python
-# Test with messy data files
-test_files = [
-    "data/patient_intake_missing_height.csv",  # Missing column
-    "data/patient_intake_bad_values.csv",      # Out of bounds
-]
-
-for test_file in test_files:
-    test_path = DEMO_DIR / test_file
-    if not test_path.exists():
-        logging.warning("Test file not found: %s", test_file)
-        continue
-
-    logging.info("\n--- Testing with %s ---", test_file)
+outcomes = [{"fixture": "Clean intake", "Accepted": len(results_df), "Rejected": 0}]
+for name, label, expected in [
+    ("patient_intake_missing_height.csv", "Missing height column", "Missing required columns"),
+    ("patient_intake_bad_values.csv", "Invalid measurements", "outside"),
+]:
+    path = DATA_DIR / name
+    rows_in_batch = len(pd.read_csv(path))
     try:
-        df = load_patient_data(test_path, CONFIG["required_columns"])
-        df = validate_bounds(df, CONFIG["bounds"])
-        _ = calculate_bmi(df)
-        logging.info("SUCCESS: %s passed all checks", test_file)
-    except (FileNotFoundError, ValueError) as err:
-        logging.error("EXPECTED FAILURE: %s", err)
+        loaded = load_patient_data(path, CONFIG["required_columns"])
+        validate_bounds(loaded, CONFIG["bounds"])
+    except ValueError as error:
+        if expected not in str(error):
+            raise
+        logging.info("Rejected %d rows as one batch: %s", rows_in_batch, error)
+        outcomes.append({"fixture": label, "Accepted": 0, "Rejected": rows_in_batch})
+    else:
+        raise AssertionError(f"{label} passed its contract.")
+
+counts = pd.DataFrame(outcomes).set_index("fixture")
+display(counts)
+ax = counts.plot.barh(stacked=True, color=["#206c57", "#af4933"])
+ax.set_xlabel("Rows per batch")
+ax.set_ylabel("")
+ax.set_title("Intake decision by fixture")
+plt.tight_layout()
+plt.show()
 ```
 
----
+Checkpoint. The accepted batch has 50 rows, including 14 with BMI strictly above the configured cutoff of 30. Each malformed batch holds 10 rows. Carry the accepted 50 rows into the follow-up report. Some rows in a held batch may be usable after the source is corrected.
 
-## Jupyter magics for analysis
+## Change a reporting cutoff
 
-```python
-# Jupyter magics help with quick checks and profiling
-# Use them directly in notebooks (won't work in .py scripts)
-
-# Where am I?
-%pwd
-
-# How long does BMI calculation take?
-%timeit calculate_bmi(validated_df).head()
-
-# Check file sizes
-!ls -lh data/
-
-# Display current variables
-%whos DataFrame
-```
-
----
-
-## Summary statistics
-
-```python
-# Only runs if happy path succeeded
-if "results_df" in locals():
-    summary = results_df.groupby("bmi_category").agg({
-        "patient_id": "count",
-        "bmi": ["mean", "min", "max"]
-    }).round(1)
-
-    print("\nBMI Category Summary:")
-    print(summary)
-
-    # Log high-risk patients
-    high_bmi_count = (results_df["bmi"] > 30).sum()
-    logging.info("Patients with BMI > 30: %d (%.1f%%)",
-                 high_bmi_count, 100 * high_bmi_count / len(results_df))
-```
-
----
-
-## Key defensive programming takeaways
-
-1. **Configuration over hardcoding:** Paths, thresholds, and settings in YAML
-2. **Fail fast with context:** Validate inputs before processing, raise informative errors
-3. **Logging for observability:** Trace execution, especially for long-running analyses
-4. **Pure functions:** No side effects = easier testing and debugging
-5. **Type hints:** Document expected inputs/outputs for functions
-6. **PHI safety:** Never log patient identifiers (patient_id, MRN, names, DOB)
-
-### PHI Safety Note
-
-Notice our logging statements avoid patient identifiers:
-- ✅ `logging.info("Loaded %d rows", len(df))` - aggregate count only
-- ✅ `logging.info("Bounds validation passed for %s", numeric_cols)` - column names
-- ❌ `logging.info("Processing patient %s", patient_id)` - **NEVER do this**
-
-**Error messages trade-off:** In this demo, validation errors show `patient_id` to help identify problem rows during development. In production with real PHI:
-- Use row numbers instead: `f"Problem rows at indices: {bad_indices}"`
-- Or log to secure audit trail with appropriate access controls
-- Never include PHI in logs that go to stdout or general log files
-
-**What changed from 02a?**
-- ❌ `df = pd.read_csv("data/patient_intake.csv")`
-- ✅ `df = load_patient_data(CONFIG["data"]["input_file"], CONFIG["required_columns"])`
-
-- ❌ Silent calculation failures with bad data
-- ✅ Explicit bounds validation with informative error messages
-
-- ❌ No logging—can't trace what happened
-- ✅ Logging at key points shows execution flow
-
-Try breaking this notebook—it should fail with helpful errors, not silent corruption!
+In `02_config.yaml`, set `bmi_thresholds.overweight` to `29.2` and rerun all cells. If Colab is running the notebook, open `02_config.yaml` in its Files panel. Check the cutoff in the log and P001's rounded BMI in the clean output. How many rows are strictly above the new cutoff? Set the value back to `30` and rerun to confirm the original count.

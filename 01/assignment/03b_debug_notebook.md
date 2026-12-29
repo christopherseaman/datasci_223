@@ -11,150 +11,92 @@ jupyter:
         name: python3
 ---
 
-# Assignment Part 3b: Debug Lab Results Analysis
+# Assignment 01. Rebuild Maya's lab follow-up queue
 
-This notebook analyzes patient glucose test results to identify diabetes risk. It contains hidden issues you need to uncover using VS Code's notebook debugger.
+Maya needs one scored row per patient whose synthetic fasting glucose reaches the exercise cutoff. This notebook stops before producing the queue. Fix each failure, check the selected records, then restart the kernel and Run All. The [handout](README.md) defines the expected artifact and cutoff rules.
 
-**Your task:**
-
-- Use the debug icon to run cells interactively
-- Set breakpoints and inspect variables
-- Fix the issues and add concise comments explaining each change
-- Restart the kernel + Run All to verify everything works
-
----
-
-## Setup and load data
+## Load the supplied intake
 
 ```python
 import pandas as pd
-from pathlib import Path
 
-# Load patient data
-data_path = Path("data/patient_intake.csv")
-patients = pd.read_csv(data_path)
-
+patients = pd.read_csv("data/patient_intake.csv")
 print(f"Loaded {len(patients)} patients")
-patients.head()
 ```
 
----
-
-## Calculate fasting glucose estimates
+## Inspect the glucose column before the comparison
 
 ```python
-print("Estimating fasting glucose from BMI and age...")
+patients["glucose_mg_dl"] = patients["fasting_glucose_mg_dl"]
 
-# Simple glucose estimation for demonstration
-# (In reality, would come from lab tests)
-patients["glucose_mg_dl"] = (patients["weight_kg"] * 1.2 + patients["age"] * 0.3).round(0)
-
-# Convert to string for "display formatting"
+# Convert to string for display formatting.
 patients["glucose_mg_dl"] = patients["glucose_mg_dl"].astype(str)
 
-print(f"Glucose calculated for {len(patients)} patients")
-print(f"Sample values:")
 print(patients[["patient_id", "glucose_mg_dl"]].head())
 ```
 
----
-
-## Categorize diabetes risk
+## Assign the review band
 
 ```python
-print("\nCategorizing diabetes risk based on fasting glucose...")
+def review_band(glucose):
+    if glucose < 100:
+        return "routine"
+    if glucose < 126:
+        return "review"
+    return "priority_review"
 
-def categorize_glucose(glucose_value):
-    """Categorize diabetes risk from fasting glucose (mg/dL)."""
-    if glucose_value < 100:
-        return "Low risk (normal)"
-    elif glucose_value < 126:
-        return "High risk (prediabetes)"
-    else:
-        return "Very high risk (diabetes)"
 
-patients["diabetes_risk"] = patients["glucose_mg_dl"].apply(categorize_glucose)
-
-print("Risk categories assigned:")
-print(patients[["patient_id", "glucose_mg_dl", "diabetes_risk"]].head(10))
+patients["review_band"] = patients["glucose_mg_dl"].apply(review_band)
+print(patients["review_band"].value_counts())
 ```
 
----
-
-## Filter high-risk patients
+## Select the follow-up rows
 
 ```python
-print("\nIdentifying patients needing follow-up...")
-
-# Find patients with elevated glucose
-high_risk = patients[
-    patients["diabetes_risk"].str.contains("High risk")
-].copy()
-
-print(f"Found {len(high_risk)} patients with elevated glucose")
-if len(high_risk) > 0:
-    print(f"Glucose range: {high_risk['glucose_mg_dl'].min()} to {high_risk['glucose_mg_dl'].max()}")
+selected = patients.loc[patients["review_band"].eq("review")].copy()
+print(f"Selected for follow-up: {len(selected)}")
 ```
 
----
+## Score the selected patients
 
-## Calculate intervention priority scores
+Pause in the loop. Compare the ID it visits with the first and last IDs in `records`.
 
 ```python
-print("\nCalculating intervention priority scores...")
-
 priority_patients = []
-records = high_risk.to_dict("records")
+records = selected.to_dict("records")
 
-# Calculate priority score for each high-risk patient
 for i in range(1, len(records) + 1):
     patient = records[i]
-
-    # Priority score: higher glucose + older age = higher priority
     glucose = float(patient["glucose_mg_dl"])
     age = int(patient["age"])
-    priority_score = (glucose - 100) + (age * 0.5)
-
+    score = (glucose - 100) + age * 0.5
     priority_patients.append({
         "patient_id": patient["patient_id"],
-        "glucose": glucose,
+        "glucose_mg_dl": glucose,
         "age": age,
-        "priority_score": round(priority_score, 1)
+        "review_band": patient["review_band"],
+        "priority_score": round(score, 1),
     })
 
-# Sort by priority score
-priority_patients.sort(key=lambda x: x["priority_score"], reverse=True)
-
-print(f"Priority scores calculated for {len(priority_patients)} patients")
-if priority_patients:
-    print(f"\nTop 3 priority patients:")
-    for p in priority_patients[:3]:
-        print(f"  {p['patient_id']}: score {p['priority_score']} (glucose={p['glucose']}, age={p['age']})")
+print(f"Scored for follow-up: {len(priority_patients)}")
+preview = sorted(priority_patients, key=lambda row: row["priority_score"], reverse=True)
+display(pd.DataFrame(preview[:3]))
 ```
 
----
+## Save the evidence Maya will review
 
-## Summary
+Save the complete queue so Maya can check the selected IDs beyond the preview. Follow the handout's CSV column names and compare the rows around the two cutoffs before submission.
 
 ```python
-print("\n" + "=" * 50)
-print("Lab Results Analysis Complete")
-print("=" * 50)
-print(f"Total patients analyzed: {len(patients)}")
-print(f"High-risk patients: {len(high_risk)}")
-print(f"Patients prioritized for intervention: {len(priority_patients)}")
+# TODO: Save every scored row to review_queue.csv with the five handout columns.
 ```
 
----
+## Check the saved assignment artifacts
 
-## Debugging Checklist
+Complete the evidence in [CHECKS.md](CHECKS.md) before running this cell.
 
-After fixing all bugs, verify:
+```python
+from check_assignment import run_checks
 
-- [ ] Runs without errors end-to-end
-- [ ] Glucose values are reasonable numbers
-- [ ] Risk categories make sense (high glucose = high risk)
-- [ ] All high-risk patients are identified
-- [ ] Priority scores calculated correctly
-- [ ] Restart kernel + Run All completes successfully
-- [ ] Added comments explaining each fix
+result = run_checks()
+```

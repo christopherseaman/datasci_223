@@ -5,171 +5,113 @@ jupyter:
       extension: .md
       format_name: markdown
       format_version: '1.3'
-      jupytext_version: 1.16.0
   kernelspec:
     display_name: Python 3
     language: python
     name: python3
 ---
 
-# The Lazy Book Report
+# The Red-Headed League. A case report for the library
 
-Your professor has assigned a book report on "The Red-Headed League" by Arthur Conan Doyle. 
-
-You haven't read the book. And out of stubbornness, you won't.
-
-But you *have* learned NLP. Let's use it to answer the professor's questions without reading.
-
-## Setup
-
-First, let's fetch the text from Project Gutenberg and prepare it for analysis.
+Iris is preparing a reading-room exhibit. She needs style measurements, ranked passages, and the exact notice that tells readers when the League closed. Read the handout before filling in the three functions and the evidence record.
 
 ```python
-# Fetch and prepare text - RUN THIS CELL FIRST
-import os
-import urllib.request
+import hashlib
+import json
 import re
+from pathlib import Path
 
-os.makedirs("output", exist_ok=True)
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
 
-url = 'https://www.gutenberg.org/files/1661/1661-0.txt'
-req = urllib.request.Request(url, headers={'User-Agent': 'Python-urllib'})
-with urllib.request.urlopen(req, timeout=30) as resp:
-    text = resp.read().decode('utf-8')
-
-# Strip Gutenberg boilerplate
-text = text.split('*** START OF')[1].split('***')[1]
-text = text.split('*** END OF')[0]
-
-# Extract "The Red-Headed League" story (it's the second story in the collection)
-matches = list(re.finditer(r'THE RED-HEADED LEAGUE', text, re.IGNORECASE))
-story_start = matches[1].end()
-story_text = text[story_start:]
-story_end = re.search(r'\n\s*III\.\s*\n', story_text)
-story_text = story_text[:story_end.start()] if story_end else story_text
-
-# Split into 3 sections by word count
-words = story_text.split()[:4000]
-section_size = len(words) // 3
-sections = [
-    ' '.join(words[:section_size]),
-    ' '.join(words[section_size:2*section_size]),
-    ' '.join(words[2*section_size:])
-]
-
-print(f"Story loaded: {len(words)} words in {len(sections)} sections")
-print(f"Section sizes: {[len(s.split()) for s in sections]}")
+text = Path("red_headed_league.txt").read_text(encoding="utf-8")
+expected_sha256 = "528b07177203b33b8cf75f3f825a3a2bde6153cf9de419ff3117a87c761c7338"
+assert hashlib.sha256(text.encode()).hexdigest() == expected_sha256
+paragraphs = text.strip().split("\n\n")
+passages = {
+    f"R{i // 6 + 1:02}": " ".join(" ".join(p.split()) for p in paragraphs[i:i + 6])
+    for i in range(0, len(paragraphs), 6)
+}
+queries = {
+    "closure": "red headed league dissolved october",
+    "work": "copy encyclopædia britannica",
+    "missing": "defibrillator photovoltaic",
+}
+print(f"Loaded {len(passages)} passages.")
 ```
 
-## Professor's Questions
+## Measure style
 
-Your professor wants you to answer 5 questions about the story. Let's use NLP to find the answers.
-
----
-
-## Question 1: Writing Style
-
-> "This text is from the 1890s. What makes it different from modern writing?"
-
-**NLP Method:** Use preprocessing to compute text statistics. Tokenize the text and calculate:
-- Vocabulary richness (unique words / total words)
-- Average sentence length
-- Average word length
-
-**Hint:** Formal, literary writing typically shows higher vocabulary richness and longer sentences than modern casual text.
+Write a function that lowercases the word tokens and returns a dictionary with `word_count`, `mean_word_length`, and `unique_fraction`. For this report, a word is a run matching `[^\W\d_]+(?:[’'][^\W\d_]+)?`. Count the internal apostrophe in the word length. Return zero for all three values on empty input.
 
 ```python
-# Your code here: compute text statistics
-# You'll need: import string, import re
-# - Tokenize: remove punctuation, lowercase
-# - Sentences: split on sentence-ending punctuation
-# Calculate vocab_richness, avg_sentence_length, avg_word_length
-
-
+def measure_style(passage):
+    raise NotImplementedError
 ```
 
----
+## Find written dates with context
 
-## Question 2: Main Characters
-
-> "Who are the main characters in this story?"
-
-**NLP Method:** Use Named Entity Recognition (NER) to extract PERSON entities.
-
-**Hint:** Use spaCy's `en_core_web_sm` model. Process the text and filter entities where `ent.label_ == 'PERSON'`. Count how often each name appears.
+Find occurrences of an English month name followed by a day, comma, and four-digit year, such as `October 9, 1890`. Return one record per match, in reading order, with keys `text`, `start`, and `end` and half-open offsets in the passage passed to your function.
 
 ```python
-# Your code here: extract PERSON entities using spaCy NER
-# You'll need: import spacy, nlp = spacy.load("en_core_web_sm")
-
-# When done, save your findings:
-# with open("output/characters.txt", "w") as f:
-#     for name in your_character_list:
-#         f.write(f"{name}\n")
-
-
+def find_dates(passage):
+    raise NotImplementedError
 ```
 
----
+## Retrieve at most three passages
 
-## Question 3: Story Locations
-
-> "Where does the story take place?"
-
-**NLP Method:** Use Named Entity Recognition (NER) to extract location entities (GPE and LOC).
-
-**Hint:** Filter entities where `ent.label_` is 'GPE' (geopolitical entity) or 'LOC' (location).
+Fit TF-IDF on the passages. Transform the query using that same vectorizer and compare the results using cosine similarity. Return up to `k` records with `source_id` and `score`. Keep positive matches in descending score order, breaking ties by ascending source ID.
 
 ```python
-# Your code here: extract GPE and LOC entities using spaCy NER
-
-# When done, save your findings:
-# with open("output/locations.txt", "w") as f:
-#     for place in your_locations_list:
-#         f.write(f"{place}\n")
-
-
+def rank_passages(passages, query, k=3):
+    raise NotImplementedError
 ```
 
----
-
-## Question 4: Wilson's Business
-
-> "What is Wilson's business?"
-
-**NLP Method:** Use TF-IDF similarity to find which section discusses Wilson's business.
-
-**Hint:** Create a TF-IDF vectorizer, fit it on the 3 sections, then transform your query using the same vectorizer (`.transform()`, not `.fit_transform()` - you want to use the vocabulary learned from the sections). Find which section has the highest cosine similarity and read it to find the answer.
-
 ```python
-# Your code here: use TF-IDF similarity to find the relevant section
-# You'll need: from sklearn.feature_extraction.text import TfidfVectorizer
-#              from sklearn.metrics.pairwise import cosine_similarity
-
-# When done, save your findings:
-# with open("output/business.txt", "w") as f:
-#     f.write("Wilson's business is: ...")
-
-
+rankings = {key: rank_passages(passages, query) for key, query in queries.items()}
+dates = {hit["source_id"]: find_dates(passages[hit["source_id"]]) for hit in rankings["closure"]}
+for key, hits in rankings.items():
+    print(key, hits)
+for hit in rankings["closure"]:
+    source_id = hit["source_id"]
+    print(source_id, passages[source_id], dates[source_id], sep="\n")
 ```
 
----
+## Read the closure notice
 
-## Question 5: Wilson's Work Routine
-
-> "What is Wilson's daily work routine for the League?"
-
-**NLP Method:** Use TF-IDF similarity to find which section discusses Wilson's work routine.
-
-**Hint:** Similar to Question 4 - use TF-IDF to find the section that best matches your query about work routine. The answer includes what Wilson had to do and what eventually happened.
+Fill in the exact passage ID and quote the announcement, including its date. Locate the date inside that passage with your date function. Explain in the final Markdown cell how the mean word length and unique-word fraction differ between the two halves, and why cosine similarity alone cannot establish the date of closure.
 
 ```python
-# Your code here: use TF-IDF similarity to find the relevant section
+closure_evidence = {
+    "source_id": "",
+    "quote": "",
+    "date": "",
+}
+```
 
-# When done, save your findings:
-# with open("output/routine.txt", "w") as f:
-#     f.write("Wilson's work routine: ...\n")
-#     f.write("What happened: ...\n")
+```python
+values = list(passages.values())
+midpoint = len(values) // 2
+report = {
+    "style": {
+        "first_half": measure_style(" ".join(values[:midpoint])),
+        "second_half": measure_style(" ".join(values[midpoint:])),
+        "full": measure_style(" ".join(values)),
+    },
+    "rankings": rankings,
+    "dates": dates,
+    "closure_evidence": closure_evidence,
+}
+Path("case_report.json").write_text(json.dumps(report, indent=2) + "\n")
+print(json.dumps(report["style"], indent=2))
+```
 
+## Your interpretation
 
+Compare the two halves and explain your evidence decision here.
+
+```python
+from check_assignment import run_checks
+
+result = run_checks()
 ```

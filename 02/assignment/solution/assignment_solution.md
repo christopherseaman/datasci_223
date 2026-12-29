@@ -1,170 +1,103 @@
-# Assignment 02: Polars on EHR Event Logs - SOLUTION
+# Assignment 02: Audit a diabetes diagnosis report
 
-Build a Polars pipeline that summarizes diagnosis prevalence from synthetic EHR events. Use lazy scans, filtering, joins, and group-bys to compute site-level diabetes prevalence.
+Maya Chen can review one site's charts. The draft mixes diagnosis rows and patients. Follow the four tasks in [the handout](README.md) to audit the counts and recommend a site.
 
 ## Setup
 
+First run `python generate_test_data.py --size small --output-dir data` in the assignment folder.
+
 ```python
+from datetime import datetime
+from pathlib import Path
+
 import polars as pl
 import yaml
-from pathlib import Path
-from datetime import datetime
-from generate_test_data import generate_test_data
 
-print(f"Polars version: {pl.__version__}")
-print("Environment ready!")
+with open("config.yaml") as handle:
+    config = yaml.safe_load(handle)
+
+data = config["data"]
+outputs = config["outputs"]
+minimum = config["processing"]["min_patients_per_site"]
+for filename in outputs.values():
+    Path(filename).parent.mkdir(parents=True, exist_ok=True)
 ```
 
-## Configuration
+## 1. Find the diagnosis records
 
 ```python
-with open("config.yaml") as f:
-    config = yaml.safe_load(f)
+start_date = datetime.fromisoformat(data["start_date"])
+patients = pl.scan_parquet(data["patients_path"])
+sites = pl.scan_parquet(data["sites_path"])
+events = pl.scan_parquet(data["events_path"])
+icd10 = pl.scan_parquet(data["icd10_path"])
 
-print("Config loaded:")
-print(f"  Patients: {config['data']['patients_path']}")
-print(f"  Sites: {config['data']['sites_path']}")
-print(f"  Events: {config['data']['events_path']}")
-print(f"  ICD-10 lookup: {config['data']['icd10_path']}")
-```
+for name, table in {"patients": patients, "sites": sites, "events": events, "codes": icd10}.items():
+    print(name, table.collect_schema())
 
-## Generate data
-
-```python
-SIZE = config["data"]["size"]
-DATA_DIR = Path(config["data"]["dir"])
-
-# Generate data - "medium" takes ~10 seconds on my laptop
-generate_test_data(size=SIZE, output_dir=DATA_DIR)
-```
-
-## Hints (optional)
-
-- Distinct patient counts: call `.unique()` before `group_by()`.
-    - Example: `events.select(["site_id", "patient_id"]).unique()`
-- Prefix filter for ICD-10: `pl.col("code").str.starts_with(prefix)`
-- Optional polish: `.fill_null(0)` after a left join, and `.round(3)` on prevalence
-
-## Part 1: Lazy Data Loading
-
-Use `pl.scan_parquet()` to create LazyFrames without loading data into memory.
-
-```python
-patients = pl.scan_parquet(config["data"]["patients_path"])
-sites = pl.scan_parquet(config["data"]["sites_path"])
-events = pl.scan_parquet(config["data"]["events_path"])
-icd10 = pl.scan_parquet(config["data"]["icd10_path"])
-
-# Check schemas (fast, still lazy)
-print("Patients schema:")
-print(patients.collect_schema())
-
-print("Events schema:")
-print(events.collect_schema())
-```
-
-## Part 2: Filter and Prep Events
-
-Filter to the assignment date window and extract ICD-10 diagnosis events.
-
-```python
-start_date = datetime.fromisoformat(config["data"]["start_date"])
-
-# Parse event_ts to Datetime and filter
-events_filtered = (
-    events
-    .with_columns(pl.col("event_ts").str.strptime(pl.Datetime, strict=False))
-    .filter(pl.col("event_ts") >= start_date)
+dx_events = (
+    events.with_columns(pl.col("event_ts").str.to_datetime(strict=False))
+    .filter(
+        (pl.col("event_ts") >= start_date)
+        & (pl.col("record_type") == "ICD-10-CM")
+    )
 )
-
-# Filter to ICD-10-CM diagnosis events only
-dx_events = events_filtered.filter(pl.col("record_type") == "ICD-10-CM")
 ```
 
-## Part 3: Diagnosis Prevalence by Site
+## 2. Check what the draft counted
 
-Compute the percent of patients per site with a type 2 diabetes diagnosis.
+A matching diagnosis row counts towards `diabetes_rows`. A patient can contribute several such rows and still count once in `diabetes_patients`.
 
 ```python
-prefix = config["data"]["diabetes_prefix"]
-
-# Filter to diabetes codes
-dx_diabetes = dx_events.filter(pl.col("code").str.starts_with(prefix))
-
-# Total patients per site (from all filtered events)
-patients_by_site = (
-    events_filtered
-    .select(["site_id", "patient_id"])
-    .unique()
-    .group_by("site_id")
-    .agg(pl.len().alias("patients_seen"))
+prefix = data["diabetes_prefix"]
+matches = pl.col("code").str.starts_with(prefix)
+site_evidence = (
+    dx_events.group_by("site_id")
+    .agg(
+        pl.len().alias("diagnosis_rows"),
+        pl.col("patient_id").n_unique().alias("patients_seen"),
+        matches.sum().alias("diabetes_rows"),
+        pl.col("patient_id").filter(matches).n_unique().alias("diabetes_patients"),
+    )
+    .sort("site_id")
+    .collect(engine="streaming")
 )
+site_evidence.write_csv(outputs["dx_evidence_csv"])
+display(site_evidence)
+```
 
-# Diabetes patients per site
-diabetes_by_site = (
-    dx_diabetes
-    .select(["site_id", "patient_id"])
-    .unique()
-    .group_by("site_id")
-    .agg(pl.len().alias("diabetes_patients"))
-)
+## 3. Release the report
 
-# Join counts and calculate prevalence
-dx_summary = (
-    patients_by_site
-    .join(diabetes_by_site, on="site_id", how="left")
-    .with_columns(pl.col("diabetes_patients").fill_null(0))
+```python
+report = (
+    site_evidence.lazy()
+    .filter(pl.col("patients_seen") >= minimum)
+    .join(sites.select("site_id", "site_name", "site_type"), on="site_id", how="left")
     .with_columns(
         (pl.col("diabetes_patients") / pl.col("patients_seen")).alias("diabetes_prevalence")
     )
-    .join(sites.select(["site_id", "site_name", "site_type"]), on="site_id", how="left")
-    .select([
-        "site_id",
-        "site_name",
-        "site_type",
-        "patients_seen",
-        "diabetes_patients",
-        "diabetes_prevalence",
-    ])
+    .select(
+        "site_id", "site_name", "site_type", "patients_seen",
+        "diabetes_patients", "diabetes_prevalence",
+    )
     .sort("site_id")
+    .collect(engine="streaming")
 )
-
-print(dx_summary.collect_schema())
+report.write_parquet(outputs["dx_summary_parquet"])
+report.write_csv(outputs["dx_summary_csv"])
+display(report)
 ```
 
-## Part 4: Collect and Export
+## 4. Choose a site
 
 ```python
-# Collect with streaming
-summary_df = dx_summary.collect(engine="streaming")
-
-# Create output directory
-output_dir = Path(config["outputs"]["dx_summary_parquet"]).parent
-output_dir.mkdir(parents=True, exist_ok=True)
-
-# Write outputs
-summary_df.write_parquet(config["outputs"]["dx_summary_parquet"])
-summary_df.write_csv(config["outputs"]["dx_summary_csv"])
-
-print("Outputs ready")
-summary_df
+review = (
+    report.sort(["diabetes_prevalence", "site_id"], descending=[True, False])
+    .head(1)
+    .select("site_id", "diabetes_patients", "patients_seen")
+)
+review.write_csv(outputs["review_site_csv"])
+display(review)
 ```
 
-## Validation
-
-```python
-outputs = [
-    config["outputs"]["dx_summary_parquet"],
-    config["outputs"]["dx_summary_csv"],
-]
-
-missing = [path for path in outputs if not Path(path).exists()]
-if missing:
-    print("Missing outputs:", missing)
-else:
-    print("All outputs created")
-```
-
-## Next Steps
-
-Run `python -m pytest .github/tests/test_assignment.py -v` in your terminal.
+In the standard sample, SITE-005 leads with 815 recorded cases among 2,161 patients seen. SITE-002 has more recorded cases and a lower fraction.
