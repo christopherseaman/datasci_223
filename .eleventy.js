@@ -42,6 +42,7 @@ module.exports = function (eleventyConfig) {
     };
   }
   eleventyConfig.setLibrary("md", md);
+  eleventyConfig.addPassthroughCopy({ "refs/lecture_review/media": "lecture-review/media" });
 
   // Passthrough copy — lecture media
   // Copy XX/media/ → XX/media/ so relative paths work from /XX/
