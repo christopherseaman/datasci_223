@@ -7,7 +7,7 @@ permalink: /
 
 > [!INFO] Course Information
 > - **Instructor:** Christopher Seaman
-> - **Winter 2026 offering:** January 15th - March 11th, 2026 _(historical schedule)_
+> - **Winter 2027 offering:** January 5th - March 11th, 2027
 > - **Lecture:** Wednesday, 1:00 PM - 3:00 PM, Mission Hall 1407
 > - **Lab:** Wednesday, 3:00 PM - 4:30 PM, Mission Hall 1407
 > - **GitHub:** [https://github.com/christopherseaman/datasci_223](https://github.com/christopherseaman/datasci_223)
