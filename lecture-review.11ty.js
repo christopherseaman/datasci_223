@@ -1,14 +1,14 @@
 const { readFileSync } = require("node:fs");
-const markdown = require("markdown-it")();
+const markdown = require("markdown-it")({ html: true });
 
 // Keep line references tied to the lecture snapshot, even as the course changes.
 const source = "https://github.com/christopherseaman/datasci_223/blob/dc54a61c4da77203e325a093779200d6caea122d/refs/lecture_review/";
 markdown.renderer.rules.link_open = (tokens, index, options, env, renderer) => {
   const token = tokens[index];
   const href = token.attrGet("href");
-  const review = href.match(/^(\d{2})\.md$/);
-  if (review) {
-    token.attrSet("href", `#lecture-${review[1]}`);
+  const lecture = href.match(/^\.\.\/\.\.\/(\d{2})\/lecture_\1\.md$/);
+  if (lecture) {
+    token.attrSet("href", `../${lecture[1]}/`);
   } else if (href.startsWith("../")) {
     const url = new URL(href, source);
     if (url.pathname.endsWith(".md") && url.hash.startsWith("#L")) url.search = "plain=1";
@@ -17,13 +17,9 @@ markdown.renderer.rules.link_open = (tokens, index, options, env, renderer) => {
   return renderer.renderToken(tokens, index, options);
 };
 
-function reviewText(name) {
-  return readFileSync(`refs/lecture_review/${name}.md`, "utf8");
-}
-
 // Match the overview's Markdown fragment links on GitHub and on Pages.
 markdown.renderer.rules.heading_open = (tokens, index, options, env, renderer) => {
-  if (env.overview && tokens[index].tag === "h2") {
+  if (tokens[index].tag === "h2" && !/^\d/.test(tokens[index + 1].content)) {
     tokens[index].attrSet("id", tokens[index + 1].content.toLowerCase().replaceAll(" ", "-"));
   }
   return renderer.renderToken(tokens, index, options);
@@ -34,14 +30,8 @@ module.exports = class {
     return { title: "DataSci 223 lecture review", eleventyExcludeFromCollections: true };
   }
 
-  render({ nav }) {
-    const sections = nav.lectures.map(({ id }) => {
-      const text = reviewText(id).replace(/^#/gm, "##");
-      return `<section id="lecture-${id}">
-        ${markdown.render(text)}
-        <p><a href="../${id}/">Open lecture ${id}</a> · <a href="#overview">Back to overview</a></p>
-      </section>`;
-    });
+  render() {
+    const review = readFileSync("refs/lecture_review/README.md", "utf8");
     return `<style>
       .review { overflow-wrap: anywhere; }
       .review section { margin-top: 3rem; border-top: 2px solid #00ffcc; }
@@ -64,9 +54,6 @@ module.exports = class {
         .review > table:first-of-type td:nth-child(5)::after { content: " fenced lines"; }
       }
     </style>
-    <article class="review" id="overview">
-      ${markdown.render(reviewText("README"), { overview: true })}
-      ${sections.join("\n")}
-    </article>`;
+    <article class="review">${markdown.render(review)}</article>`;
   }
 };
