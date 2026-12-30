@@ -1,59 +1,38 @@
 # DataSci 223 lecture review
 
-Keep the current teaching order. The strongest changes would let students see an answer change when they alter a join, a threshold, a model input or a study design. Most of the examples needed to do that are already here.
+Keep the current lecture order and use familiar examples from DataSci 217 to introduce new decisions. In 217, students learn how a classification threshold affects missed cases and false alarms. In 223, which classifier catches more cases if staff can review only two records?
 
 The recommendations refer to the [lecture sources at dc54a61](https://github.com/christopherseaman/datasci_223/tree/dc54a61). Each lecture page pairs the content review with suggested passages, figures and links from the course collection. Comic previews show a line from the current lecture, the proposed strip and a question that returns to the example.
 
-[Lecture index](#where-to-start) · [Colab demos](#colab-demos) · [Python and pandas](#python-and-pandas) · [Priorities](#which-changes-matter-most) · [Course sequence](#what-students-can-carry-forward) · [Materials](#materials) · [Comics](#comic-candidates)
+[Lecture index](#where-to-start) · [Colab demos](#colab-demos) · [Python and pandas](#python-and-pandas) · [Discussion questions](#questions-for-discussion) · [Where 223 builds on 217](#where-223-builds-on-217) · [Materials](#materials) · [Comics](#comic-candidates)
 
 ## Where to start
 
-| Lecture | Keep | First proposed change | Prose words | Fenced lines |
+| Lecture | Keep | One idea to discuss | Lines | Words |
 | --- | --- | --- | ---: | ---: |
-| <span id="lecture-01"></span>[01 · Debugging](01.md)<br>[Materials](01.md#materials) · [Comics](01.md#comic-previews) | YAML, tests and debugger screenshots | Trace a height in centimetres into a function expecting metres. Catch the silent error with a regression test. | 1,102 | 241 |
-| <span id="lecture-02"></span>[02 · Polars](02.md)<br>[Materials](02.md#materials) · [Comics](02.md#comic-previews) | The laptop memory problem | Show how a join turns two readings and three visits into six rows before discussing speed. | 1,775 | 315 |
-| <span id="lecture-03"></span>[03 · SQL](03.md)<br>[Materials](03.md#materials) · [Comics](03.md#comic-previews) | The reference cards and Python connection | Compare a membership test and a join when one patient has two qualifying labs. | 1,195 | 249 |
-| <span id="lecture-04"></span>[04 · Text analysis](04.md)<br>[Materials](04.md#materials) · [Comics](04.md#comic-previews) | The clinical notes and term heatmap | Show how removing a rare word makes a denial the best match for “chest pain.” | 1,734 | 308 |
-| <span id="lecture-05"></span>[05 · Classification](05.md)<br>[Materials](05.md#materials) · [Comics](05.md#comic-previews) | The four ROC scores and model survey | Move a threshold and count reviews, missed cases and false alarms before introducing formulas. | 2,853 | 207 |
-| <span id="lecture-06"></span>[06 · Neural networks](06.md)<br>[Materials](06.md#materials) · [Comics](06.md#comic-previews) | The weather parable, curves and misclassified digits | Trace one batch in PyTorch. Mention TensorFlow and Keras briefly. | 2,754 | 177 |
-| <span id="lecture-07"></span>[07 · Transformers](07.md)<br>[Materials](07.md#materials) · [Comics](07.md#comic-previews) | Attention, search and prompting | Correct the attention weights. Compare retrieval methods on the same notes. | 2,176 | 107 |
-| <span id="lecture-08"></span>[08 · LLM applications](08.md)<br>[Materials](08.md#materials) · [Comics](08.md#comic-previews) | Literature search and the agent loop | Give a fixed workflow and an agent two searches each. Compare eligible studies and trace missing evidence. | 2,180 | 191 |
-| <span id="lecture-09"></span>[09 · Vision](09.md)<br>[Materials](09.md#materials) · [Comics](09.md#comic-previews) | Transfer learning, boxes and masks | Group images by patient before splitting. Separate training augmentation from evaluation. | 3,081 | 224 |
-| <span id="lecture-10"></span>[10 · Experiments](10.md)<br>[Materials](10.md#materials) · [Comics](10.md#comic-previews) | The guest lecture and launch decision | Restore the confounding table and upgrade rates from the deck. Choose a test from the design. | 1,982 | 10 |
-| <span id="lecture-11"></span>[11 · Visualization](11.md)<br>[Materials](11.md#materials) · [Comics](11.md#comic-previews) | The clinic audit | Show which rankings survive missing data. Settle the choice between two sites above the threshold. | 874 | 13 |
+| <span id="lecture-01"></span>[01 · Debugging](01.md)<br>[Materials](01.md#materials) · [Comics](01.md#comic-previews) | YAML, tests and debugger screenshots | Trace a height in centimetres into a function expecting metres. Catch the silent error with a regression test. | 845 | 3,696 |
+| <span id="lecture-02"></span>[02 · Polars](02.md)<br>[Materials](02.md#materials) · [Comics](02.md#comic-previews) | the laptop memory problem | Show how a join turns two readings and three visits into six rows before discussing speed. | 807 | 3,532 |
+| <span id="lecture-03"></span>[03 · SQL](03.md)<br>[Materials](03.md#materials) · [Comics](03.md#comic-previews) | the reference cards and Python connection | Compare a membership test and a join when one patient has two qualifying labs. | 1,244 | 5,354 |
+| <span id="lecture-04"></span>[04 · Text analysis](04.md)<br>[Materials](04.md#materials) · [Comics](04.md#comic-previews) | the clinical notes and term heatmap | Show how removing a rare word makes a denial the best match for “chest pain.” | 898 | 4,728 |
+| <span id="lecture-05"></span>[05 · Classification](05.md)<br>[Materials](05.md#materials) · [Comics](05.md#comic-previews) | the four ROC scores and model survey | Move a threshold and count reviews, missed cases and false alarms before introducing formulas. | 903 | 5,188 |
+| <span id="lecture-06"></span>[06 · Neural networks](06.md)<br>[Materials](06.md#materials) · [Comics](06.md#comic-previews) | the weather parable, curves and misclassified digits | Trace one batch in PyTorch. Mention TensorFlow and Keras briefly. | 752 | 5,519 |
+| <span id="lecture-07"></span>[07 · Transformers](07.md)<br>[Materials](07.md#materials) · [Comics](07.md#comic-previews) | Attention, search and prompting | Correct the attention weights. Compare retrieval methods on the same notes. | 607 | 3,724 |
+| <span id="lecture-08"></span>[08 · LLM applications](08.md)<br>[Materials](08.md#materials) · [Comics](08.md#comic-previews) | Literature search and the agent loop | Give a fixed workflow and an agent two searches each. Compare eligible studies and trace missing evidence. | 757 | 4,173 |
+| <span id="lecture-09"></span>[09 · Vision](09.md)<br>[Materials](09.md#materials) · [Comics](09.md#comic-previews) | Transfer learning, boxes and masks | Group images by patient before splitting. Separate training augmentation from evaluation. | 828 | 5,161 |
+| <span id="lecture-10"></span>[10 · Experiments](10.md)<br>[Materials](10.md#materials) · [Comics](10.md#comic-previews) | the guest lecture and launch decision | Restore the confounding table and upgrade rates from the deck. Choose a test from the design. | 404 | 2,262 |
+| <span id="lecture-11"></span>[11 · Visualization](11.md)<br>[Materials](11.md#materials) · [Comics](11.md#comic-previews) | the clinic audit | Show which rankings survive missing data. Settle the choice between two sites above the threshold. | 135 | 1,593 |
 
-Prose estimates exclude headings, pipe tables, standalone images and fenced blocks. Fenced lines include examples, diagrams and output. The guest slide deck sits outside these counts. SQL has 1,244 source lines including 261 lines of tables. Vision has 828 lines and over twice as much prose. The burden of each section matters more than a uniform length target.
+`wc */lecture_*.md` counts **8,180 lines and 44,930 words** across the 11 Markdown files. That includes headings, table cells, Markdown syntax, image descriptions, code and output. Lecture 10 also has a separate [guest slide deck](../../10/media/ab_testing_lecture.pdf).
+
+SQL and vision differ by only 193 words. SQL devotes 261 lines to tables, many for reference. Which cards should students use as a lookup? Vision puts half the lecture before the first break. Could some of that space go to transfer learning?
 
 ## Colab demos
 
-Open each demo in **Google Colab** from its lecture break. A fresh runtime should install the notebook’s packages, fetch its inputs and produce the first result without a local checkout. Keep terminal commands and VS Code instructions in a separate local guide.
-
-Use the [DataSci 217 link format](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/04/README.md?plain=1#L196). Lectures 01 through 10 lack direct Colab links. [Lecture 11](../../11/lecture_11.md#L48) has the right layout, but all three targets are missing from `main`. The proposed links below open the notebooks from `26-review`. Lecture 01 pairs the original and corrected examples at two breaks.
-
-**Lecture 02 needs matching input files.** Before running each notebook, use the [review version of the setup cell](02.md#colab-inputs). The default download selects an older Python script.
-
-| Lecture | First break | Second break | Third break |
-| --- | --- | --- | --- |
-| [01](01.md) | [Reproduce intake](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/01/demo/01a_reproduce_intake.ipynb) | [Unchecked](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/01/demo/02a_brittle_cleaning.ipynb) · [Checked](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/01/demo/02b_hardened_cleaning.ipynb) | [Find the bug](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/01/demo/03b_buggy_analysis.ipynb) · [Verify the fix](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/01/demo/03c_fixed_analysis.ipynb) |
-| [02](02.md) | [Audit the feed](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/02/demo/01a_streaming_filter.ipynb) | [Find 55 nights](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/02/demo/02a_lazy_join.ipynb) | [Investigate coverage](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/02/demo/03a_batch_report.ipynb) |
-| [03](03.md) | [Invoice total](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/03/demo/01a_setup_chinook.ipynb) | [Sales join](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/03/demo/02a_sql_basics.ipynb) | [Market leaders](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/03/demo/03a_complex_queries.ipynb) |
-| [04](04.md) | [Build an index](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/04/demo/01a_preprocessing.ipynb) | [Find entities](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/04/demo/02a_analysis.ipynb) | [Supporting passage](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/04/demo/03a_comparison.ipynb) |
-| [05](05.md) | [Score the boots](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/05/demo/01_fashion_scores.ipynb) | [Review queue](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/05/demo/02_review_queue.ipynb) | [Inspect errors](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/05/demo/03_fashion_errors.ipynb) |
-| [06](06.md) | [Decision boundary](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/06/demo/01b_visualizing_networks.ipynb) | [Dense baseline](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/06/demo/02_digits_dense.ipynb) | [Compare networks](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/06/demo/03a_digits_compare.ipynb) |
-| [07](07.md) | [Generate names](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/07/demo/01_microgpt.ipynb) | [Retrieve tickets](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/07/demo/02_embeddings_finetuning.ipynb) | [Audit prompts](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/07/demo/03_api_prompt_engineering.ipynb) |
-| [08](08.md) | [Fixed review](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/08/demo/01_agents.ipynb) | [Retrieve evidence](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/08/demo/02_rag_pipeline.ipynb) | [Choose a workflow](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/08/demo/03_workflows.ipynb) |
-| [09](09.md) | [Image changes](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/09/demo/01_image_inputs.ipynb) | [Frozen features](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/09/demo/02_transfer_features.ipynb) | [Review digits](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/09/demo/03_review_queue.ipynb) |
-| [10](10.md) | [Choose a test](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/10/demo/01_design.ipynb) | [Check follow up](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/10/demo/02_followup.ipynb) | [Decide on reminders](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/10/demo/03_decision.ipynb) |
-| [11](11.md) | [Workload and frequency](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/11/demo/01_count_rate.ipynb) | [Time and uncertainty](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/11/demo/02_compare_uncertainty.ipynb) | [Linked views](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/11/demo/03_linked_detail.ipynb) |
-
-Keep [Colab’s own Python runtime](https://research.google.com/colaboratory/runtime-version-faq.html). Use `%pip install -q pandas==3.0.5` in the first cell wherever the example uses pandas. Add the other packages to that same cell. Verify the imported version before showing output.
-
-* [Intake](../../01/demo/01a_reproduce_intake.md#L8), [SQL](../../03/demo/01a_setup_chinook.md#L19) and [digits](../../06/demo/03a_digits_compare.md#L20) leave pandas unpinned. The [experiment notebooks](../../10/demo/01_design.md#L18) allow several versions.
-* [Fashion classification](../../05/demo/01_fashion_scores.md#L8) and [clinic charts](../../11/demo/01_count_rate.md#L31) pin pandas 2.2.3. Check the Fashion labels against the existing category order. The [clinic charts](11.md#colab-links) reproduce exactly with pandas 3.0.5 in local Jupyter.
+Use [DataSci 217’s direct Colab links](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/04/README.md?plain=1#L196) under each lecture break. [Lecture 11](../../11/lecture_11.md#L48) shows the layout. The course repository can host inputs alongside the notebooks. Cloudflare is also available for larger files, as in classification.
 
 ## Python and pandas
 
-Carry forward [DataSci 217’s course environment](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/03/README.md?plain=1#L39). Use **Python 3.13** locally and **pandas 3.0.5** wherever pandas appears. The [223 authoring guidance](../../CLAUDE.md#L31) still specifies Python 3.12 and manual environment creation.
+Carry forward [DataSci 217’s course environment](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/03/README.md?plain=1#L39). Use **Python 3.13** and **uv** locally, with **pandas 3.0.5** wherever pandas appears. Put a single setup reminder at the top of Assignment 01. The [223 authoring guidance](../../CLAUDE.md#L31) still specifies Python 3.12 and manual environment creation.
 
 For the optional local workflow, supply `.python-version` containing `3.13`, a `pyproject.toml` with direct dependencies and a generated `uv.lock`. [DataSci 217’s pandas project](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/04/demo/pyproject.toml) pins `pandas==3.0.5`. A minimum Python version alone can select a newer interpreter.
 
@@ -66,23 +45,42 @@ For the optional local workflow, supply `.python-version` containing `3.13`, a `
 
 Six lectures contain 15 direct `pip install` examples. Replace the repeated setup in [01](01.md#which-python-ran-the-code), then distinguish required packages from optional tools in [03](03.md#python-and-pandas), [04](04.md#python-and-pandas), [05](05.md#project-packages), [07](07.md#project-packages) and [08](08.md#project-packages).
 
-Two results deserve a place in the lecture itself. [Lecture 02](02.md#python-and-pandas) measures two different memory footprints for the same text. [Lecture 11](11.md#python-and-pandas) shows how a clinic can disappear from a grouped report.
+[Lecture 02](02.md#python-and-pandas) can compare memory use for two ways of storing the same text. [Lecture 11](11.md#python-and-pandas) can show the difference between a clinic reporting zero visits and one sending no records.
 
-## Which changes matter most
+<span id="which-changes-matter-most"></span>
 
-* **Correct results first.** Lecture 02 can assign measurements to the wrong facility. Lecture 04 can erase the word “denies.” Lecture 07 prints attention weights that do not follow from the scores. The reviews give small counterexamples to each.
-* **Make comparisons fair.** Hold the cohort query fixed in 03 and change how its rows are used. Score the same review capacity in 05. Give both search methods the same evidence budget in 08. In 09, compare models on the same patients with deterministic preprocessing.
-* **Separate a rule from its evidence.** The experiment in 10 requires a consistent definition of an upgrade. The audit in 11 needs a way to choose one site when two cross the line. Neither decision follows from the chart alone.
+## Questions for discussion
 
-## What students can carry forward
+* **Where could a worked example teach the wrong lesson?** The join in [02](02.md) can assign measurements to the wrong facility. Text cleaning in [04](04.md) can erase “denies.” The attention weights in [07](07.md) disagree with the printed scores.
+* **What should stay fixed when comparing methods?** Try the same patients in [03](03.md), review capacity in [05](05.md), search limit in [08](08.md) and evaluation images in [09](09.md).
+* **Which decisions need an explicit rule?** In [10](10.md), when does the 48 hour window for an upgrade begin? In [11](11.md), which clinic gets the one available audit when two cross the threshold?
 
-**01 through 03.** DataSci 217 introduced notebook state, environments, grouping, joins and memory use. Begin each new tool with a familiar question. Which input failed? What does one row represent? Did the result keep everyone who qualified? Put the expected result beside the method call.
+<span id="what-students-can-carry-forward"></span>
 
-**04 through 09.** A search result can mention a symptom that the patient denies. The same example can distinguish a useful feature, a correct label, a relevant document and a supported answer. Lecture 07 explains what the model sees. Lecture 08 explains how the application selects that context, checks a response and decides whether to act. Compare fine tuning when the same kind of error persists across representative cases.
+## Where 223 builds on 217
 
-DataSci 224 covers [neural networks](../Datsci224_2026/Week7/week7.pdf), [convolution and transfer](../Datsci224_2026/Week8/week8.pdf) and [attention](../Datsci224_2026/Week9/week9.pdf) in sequence. Keep 223 self contained. Lecture 06 introduces both filters and embeddings. Lecture 09 can then use both convolution and the token analogy from 07. Moving vision before 06 would require teaching the training loop twice.
+DataSci 217 is a prerequisite. These examples from its lectures let 223 start with a problem students can already recognize.
 
-**10 and 11.** A randomized comparison asks whether an intervention changed an outcome. Elena’s charts show where to investigate. Follow one late enrollment through a reporting cutoff in 10, then use the same distinction between a missing observation and a recorded zero in 11. The clinic question stands on its own.
+| Lecture in 223 | What students saw in 217 | Where to take it in 223 |
+| --- | --- | --- |
+| [01 · Debugging](01.md) | [05 · Cleaning column names](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/05/README.md?plain=1#L488) fixes a trailing space in `'Patient ID '`. | Add a second column called `patient_id`. The [normalizer](../../01/lecture_01.md#L316) gives both columns the same name. What should a regression test catch? |
+| [02 · Polars](02.md) | [08 · Measuring memory](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/08/README.md?plain=1#L489) shrinks a clinic column from 30.4 MB to 2 MB. | What if the file is too large to load first? Read the Polars query plan to see which columns the scan can skip. |
+| [03 · SQL](03.md) | [06 · Merge checks](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/06/README.md?plain=1#L282) predict which keys will repeat. [09 · Grouped shifts](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/09/README.md?plain=1#L718) keep each patient’s history separate. | Use `EXISTS` to select eligible patients. Use `LAG` with a patient partition and time order to keep every visit beside its predecessor. |
+| [04 · Text analysis](04.md) | [05 · String matching](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/05/README.md?plain=1#L550) finds a phrase with `.str.contains()`. | “Reports chest pain” and “denies chest pain” both match. Which features preserve the distinction for a classifier? |
+| [05 · Classification](05.md) | [10 · Choosing a threshold](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/10/README.md?plain=1#L502) weighs missed cases against false alarms on validation data. | Two cutoffs give 75% accuracy. One flags a single case and the other flags three. Which fits the available staff? |
+| [06 · Neural networks](06.md) | [10 · The Keras classifier](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/10/README.md?plain=1#L637) introduces epochs, an optimizer and validation loss. | Use the familiar `fit()` call to introduce a PyTorch training loop. Which step changes a weight? What stays fixed during validation? |
+| [10 · Experiments](10.md) | [08 · Simpson’s paradox](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/08/README.md?plain=1#L232) shows higher recovery within both severity groups and lower recovery overall. | Connect that reversal to the guest lecture’s aspirin table. How does random assignment change who gets treated? |
+| [11 · Visualization](11.md) | [08 · Linked highlighting](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/08/README.md?plain=1#L127) keeps selected points visible across plots. [11 · Interpreting a gap](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/11/README.md?plain=1#L148) contrasts zero pickups with a missing sensor reading. | Highlight one clinic in the overview and filter only the detail. Show a gap when no appointments have complete follow up. |
+
+[Lecture 11’s introduction](../../11/lecture_11.md#L5) credits 10 with explaining incomplete follow up. The guest lecture leaves that point implicit. Use [one late enrollment](10.md#read-the-actual-experiment) to show why 12 hours of observation cannot establish zero upgrades in 48 hours.
+
+### Why keep lectures 07 through 09 in this order?
+
+[07](07.md) can reuse the denial from 04 and the embeddings from 06. A search retrieves a relevant note. Does the note support the claim that the patient has chest pain?
+
+[08](08.md) can then ask where a wrong answer came from. If retrieval omitted the note, change the search. If the model ignored “denies,” test examples in the prompt before considering fine tuning. If an agent skipped the search, check how the harness verifies that evidence was collected.
+
+DataSci 224 places [convolution and transfer](../Datsci224_2026/Week8/week8.pdf) between [neural networks](../Datsci224_2026/Week7/week7.pdf) and [attention](../Datsci224_2026/Week9/week9.pdf). Students may take 224 concurrently in a future year. Keeping [vision in 09](09.md) lets 223 teach convolution in 06 and attention in 07 first. Students can then compare a filter moving across pixels with attention across image patches.
 
 <span id="readings-and-visuals"></span>
 
@@ -122,4 +120,6 @@ Keep the **15 shared strips** in DataSci 217. The lecture pages account for all 
 | [10](10.md) | [Clinical Trials](10.md#clinical-trials) · Convince people |  |
 | [11](11.md) | [Error Bars](11.md#error-bars) · Wilson intervals |  |
 
-All 17 candidates are distinct. The [xkcd index](https://xkcd.com/json.html) includes titles and captions through [3343](https://xkcd.com/3343/). The comparison covers 73 comic placements in DataSci 217 and 53 in 223, including renamed files. *Planet Database* and *Machine Learning Captcha* already have unused copies in the course media. Comics by [Randall Munroe](https://xkcd.com/license.html).
+All 17 candidates are distinct. The [xkcd index](https://xkcd.com/json.html) includes titles and captions through [3343](https://xkcd.com/3343/). The comparison covers 73 comic placements in DataSci 217 and 53 in 223, including renamed files. *Planet Database* and *Machine Learning Captcha* already have unused copies in the course media.
+
+Randall Munroe publishes the xkcd comics shown in these reviews under [CC BY-NC 2.5](https://xkcd.com/license.html).

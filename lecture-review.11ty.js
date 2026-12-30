@@ -80,8 +80,8 @@ module.exports = class {
         .review.index > table:first-of-type td { border: none; padding: 4px 8px; }
         .review.index > table:first-of-type td:nth-child(2)::before { content: "Keep "; }
         .review.index > table:first-of-type td:nth-child(n+4) { display: inline-block; min-width: 0; color: #b6bdc5; }
-        .review.index > table:first-of-type td:nth-child(4)::after { content: " prose words"; }
-        .review.index > table:first-of-type td:nth-child(5)::after { content: " fenced lines"; }
+        .review.index > table:first-of-type td:nth-child(4)::after { content: " lines"; }
+        .review.index > table:first-of-type td:nth-child(5)::after { content: " words"; }
       }
     </style>
     <article class="review${review.id ? "" : " index"}">${body}</article>`;
