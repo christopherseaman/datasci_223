@@ -8,19 +8,19 @@ The recommendations refer to the [lecture sources at dc54a61](https://github.com
 
 ## Where to start
 
-| Lecture | Keep | One idea to discuss | Lines | Words |
+| Lecture | Keep | What 223 adds | Lines | Words |
 | --- | --- | --- | ---: | ---: |
-| <span id="lecture-01"></span>[01 · Debugging](01.md)<br>[Materials](01.md#materials) · [Comics](01.md#comic-previews) | YAML, tests and debugger screenshots | Trace a height in centimetres into a function expecting metres. Catch the silent error with a regression test. | 845 | 3,696 |
-| <span id="lecture-02"></span>[02 · Polars](02.md)<br>[Materials](02.md#materials) · [Comics](02.md#comic-previews) | the laptop memory problem | Show how a join turns two readings and three visits into six rows before discussing speed. | 807 | 3,532 |
-| <span id="lecture-03"></span>[03 · SQL](03.md)<br>[Materials](03.md#materials) · [Comics](03.md#comic-previews) | the reference cards and Python connection | Compare a membership test and a join when one patient has two qualifying labs. | 1,244 | 5,354 |
-| <span id="lecture-04"></span>[04 · Text analysis](04.md)<br>[Materials](04.md#materials) · [Comics](04.md#comic-previews) | the clinical notes and term heatmap | Show how removing a rare word makes a denial the best match for “chest pain.” | 898 | 4,728 |
-| <span id="lecture-05"></span>[05 · Classification](05.md)<br>[Materials](05.md#materials) · [Comics](05.md#comic-previews) | the four ROC scores and model survey | Move a threshold and count reviews, missed cases and false alarms before introducing formulas. | 903 | 5,188 |
-| <span id="lecture-06"></span>[06 · Neural networks](06.md)<br>[Materials](06.md#materials) · [Comics](06.md#comic-previews) | the weather parable, curves and misclassified digits | Trace one batch in PyTorch. Mention TensorFlow and Keras briefly. | 752 | 5,519 |
-| <span id="lecture-07"></span>[07 · Transformers](07.md)<br>[Materials](07.md#materials) · [Comics](07.md#comic-previews) | Attention, search and prompting | Correct the attention weights. Compare retrieval methods on the same notes. | 607 | 3,724 |
-| <span id="lecture-08"></span>[08 · LLM applications](08.md)<br>[Materials](08.md#materials) · [Comics](08.md#comic-previews) | Literature search and the agent loop | Give a fixed workflow and an agent two searches each. Compare eligible studies and trace missing evidence. | 757 | 4,173 |
-| <span id="lecture-09"></span>[09 · Vision](09.md)<br>[Materials](09.md#materials) · [Comics](09.md#comic-previews) | Transfer learning, boxes and masks | Group images by patient before splitting. Separate training augmentation from evaluation. | 828 | 5,161 |
-| <span id="lecture-10"></span>[10 · Experiments](10.md)<br>[Materials](10.md#materials) · [Comics](10.md#comic-previews) | the guest lecture and launch decision | Restore the confounding table and upgrade rates from the deck. Choose a test from the design. | 404 | 2,262 |
-| <span id="lecture-11"></span>[11 · Visualization](11.md)<br>[Materials](11.md#materials) · [Comics](11.md#comic-previews) | the clinic audit | Show which rankings survive missing data. Settle the choice between two sites above the threshold. | 135 | 1,593 |
+| <span id="lecture-01"></span>[01 · Debugging](01.md)<br>[Materials](01.md#materials) · [Comics](01.md#comic-previews) | YAML, tests and debugger screenshots | Repeat 217’s BMI calculation with height in centimetres. A passing input check still lets a unit error through. | 845 | 3,696 |
+| <span id="lecture-02"></span>[02 · Polars](02.md)<br>[Materials](02.md#materials) · [Comics](02.md#comic-previews) | the laptop memory problem | Read the plan before loading data. Explain why five columns are needed to return four. | 807 | 3,532 |
+| <span id="lecture-03"></span>[03 · SQL](03.md)<br>[Materials](03.md#materials) · [Comics](03.md#comic-previews) | the reference cards and Python connection | Compare pandas and SQL on missing IDs. Show how two qualifying groups can mean 19 visits. | 1,244 | 5,354 |
+| <span id="lecture-04"></span>[04 · Text analysis](04.md)<br>[Materials](04.md#materials) · [Comics](04.md#comic-previews) | the clinical notes and term heatmap | Start with a phrase search that finds a denial. Test which words disappear when the vocabulary changes. | 898 | 4,728 |
+| <span id="lecture-05"></span>[05 · Classification](05.md)<br>[Materials](05.md#materials) · [Comics](05.md#comic-previews) | the four ROC scores and model survey | Compare two classifiers with equal AUC. Switch from two reviews to four and the winner changes. | 903 | 5,188 |
+| <span id="lecture-06"></span>[06 · Neural networks](06.md)<br>[Materials](06.md#materials) · [Comics](06.md#comic-previews) | the weather parable, curves and misclassified digits | Open up 217’s Keras fit with one PyTorch update. Can a loss history recover the best weights? | 752 | 5,519 |
+| <span id="lecture-07"></span>[07 · Transformers](07.md)<br>[Materials](07.md#materials) · [Comics](07.md#comic-previews) | attention, search and prompting | Build one attention row from familiar array operations. Show why a decoder cannot use a later word. | 607 | 3,724 |
+| <span id="lecture-08"></span>[08 · LLM applications](08.md)<br>[Materials](08.md#materials) · [Comics](08.md#comic-previews) | literature search and the agent loop | Let the model choose the next action within a fixed budget. Trace a missing paper from search to citation. | 757 | 4,173 |
+| <span id="lecture-09"></span>[09 · Vision](09.md)<br>[Materials](09.md#materials) · [Comics](09.md#comic-previews) | transfer learning, boxes and masks | Show how a correct shape can hide scrambled colors. Compare frozen and adapted models on the same patients. | 828 | 5,161 |
+| <span id="lecture-10"></span>[10 · Experiments](10.md)<br>[Materials](10.md#materials) · [Comics](10.md#comic-previews) | the guest lecture and launch decision | Reassign the five aspirin cases. Why do three of ten random assignments reverse the effect? | 404 | 2,262 |
+| <span id="lecture-11"></span>[11 · Visualization](11.md)<br>[Materials](11.md#materials) · [Comics](11.md#comic-previews) | the clinic audit | Link each clinic to its weekly detail. Distinguish the range due to missing records from a sampling interval. | 135 | 1,593 |
 
 `wc */lecture_*.md` counts **8,180 lines and 44,930 words** across the 11 Markdown files. That includes headings, table cells, Markdown syntax, image descriptions, code and output. Lecture 10 also has a separate [guest slide deck](../../10/media/ab_testing_lecture.pdf).
 
@@ -59,31 +59,22 @@ Six lectures contain 15 direct `pip install` examples. Replace the repeated setu
 
 ## Where 223 builds on 217
 
-DataSci 217 is a prerequisite. These examples from its lectures let 223 start with a problem students can already recognize.
+Students arrive with [data checks](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/05/README.md?plain=1#L985), [model comparisons](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/10/README.md?plain=1#L685) and [a way to test a claim](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/11/README.md?plain=1#L248). The lecture reviews use that preparation in three ways.
 
-| Lecture in 223 | What students saw in 217 | Where to take it in 223 |
-| --- | --- | --- |
-| [01 · Debugging](01.md) | [05 · Cleaning column names](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/05/README.md?plain=1#L488) fixes a trailing space in `'Patient ID '`. | Add a second column called `patient_id`. The [normalizer](../../01/lecture_01.md#L316) gives both columns the same name. What should a regression test catch? |
-| [02 · Polars](02.md) | [08 · Measuring memory](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/08/README.md?plain=1#L489) shrinks a clinic column from 30.4 MB to 2 MB. | What if the file is too large to load first? Read the Polars query plan to see which columns the scan can skip. |
-| [03 · SQL](03.md) | [06 · Merge checks](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/06/README.md?plain=1#L282) predict which keys will repeat. [09 · Grouped shifts](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/09/README.md?plain=1#L718) keep each patient’s history separate. | Use `EXISTS` to select eligible patients. Use `LAG` with a patient partition and time order to keep every visit beside its predecessor. |
-| [04 · Text analysis](04.md) | [05 · String matching](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/05/README.md?plain=1#L550) finds a phrase with `.str.contains()`. | “Reports chest pain” and “denies chest pain” both match. Which features preserve the distinction for a classifier? |
-| [05 · Classification](05.md) | [10 · Choosing a threshold](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/10/README.md?plain=1#L502) weighs missed cases against false alarms on validation data. | Two cutoffs give 75% accuracy. One flags a single case and the other flags three. Which fits the available staff? |
-| [06 · Neural networks](06.md) | [10 · The Keras classifier](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/10/README.md?plain=1#L637) introduces epochs, an optimizer and validation loss. | Use the familiar `fit()` call to introduce a PyTorch training loop. Which step changes a weight? What stays fixed during validation? |
-| [10 · Experiments](10.md) | [08 · Simpson’s paradox](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/08/README.md?plain=1#L232) shows higher recovery within both severity groups and lower recovery overall. | Connect that reversal to the guest lecture’s aspirin table. How does random assignment change who gets treated? |
-| [11 · Visualization](11.md) | [08 · Linked highlighting](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/08/README.md?plain=1#L127) keeps selected points visible across plots. [11 · Interpreting a gap](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/11/README.md?plain=1#L148) contrasts zero pickups with a missing sensor reading. | Highlight one clinic in the overview and filter only the detail. Show a gap when no appointments have complete follow up. |
+* **Let students predict a familiar result first.** In [01](01.md#length-and-emphasis), the same patient should still have a BMI of 22.9. In [03](03.md#coverage-and-order), three visits still represent two patients. Save the commands for reference and use the discrepancies to teach debugging and SQL.
+* **Test where a familiar method stops working.** A join can preserve the patient count while [changing the mean heart rate](02.md#can-the-patient-count-be-right-and-the-mean-wrong). A phrase match can retrieve [a denial](04.md#what-a-vocabulary-cutoff-changes). Two classifiers can have [identical AUC](05.md#when-equal-auc-hides-a-different-choice) and send different patients for review.
+* **Use the same question across applications.** Which observations are missing? A paper may disappear [between retrieval and the prompt](08.md#where-did-the-second-paper-go). A late enrollment leaves [an incomplete outcome](10.md#read-the-actual-experiment). A clinic ranking can change when [unknown outcomes enter the calculation](11.md#give-two-similar-marks-different-meanings).
 
-[Lecture 11’s introduction](../../11/lecture_11.md#L5) credits 10 with explaining incomplete follow up. The guest lecture leaves that point implicit. Use [one late enrollment](10.md#read-the-actual-experiment) to show why 12 hours of observation cannot establish zero upgrades in 48 hours.
 
 ### Why keep lectures 07 through 09 in this order?
 
-[07](07.md) can reuse the denial from 04 and the embeddings from 06. A search retrieves a relevant note. Does the note support the claim that the patient has chest pain?
+[06](06.md#one-framework-several-decisions) turns the Keras example from 217 into a look inside training. Keep embeddings and convolution together here. [07](07.md#fix-the-worked-attention-example) can then ask how the same starting vector for “pain” changes after “reports” or “denies.”
 
-[08](08.md) can then ask where a wrong answer came from. If retrieval omitted the note, change the search. If the model ignored “denies,” test examples in the prompt before considering fine tuning. If an agent skipped the search, check how the harness verifies that evidence was collected.
+[08](08.md#teach-the-harness-through-an-actual-decision) uses those notes to test whether an application preserves the evidence. A missing excerpt calls for checking the search and the assembled request. When the evidence is present, compare better instructions and examples before considering fine tuning.
 
 DataSci 224 places [convolution and transfer](../Datsci224_2026/Week8/week8.pdf) between [neural networks](../Datsci224_2026/Week7/week7.pdf) and [attention](../Datsci224_2026/Week9/week9.pdf). Students may take 224 concurrently in a future year. Keeping [vision in 09](09.md) lets 223 teach convolution in 06 and attention in 07 first. Students can then compare a filter moving across pixels with attention across image patches.
 
 <span id="readings-and-visuals"></span>
-
 ## Materials
 
 Start with one change per lecture. Each link jumps to the suggested example and its source. The full list for each week includes alternatives. Local filenames starting with `Materials/` are relative to the course’s `refs/` directory.
