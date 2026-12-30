@@ -4,7 +4,7 @@ Keep the current teaching order. The strongest changes would let students see an
 
 The recommendations refer to the [lecture sources at dc54a61](https://github.com/christopherseaman/datasci_223/tree/dc54a61). Each lecture page pairs the content review with suggested passages, figures and links from the course collection. Comic previews show a line from the current lecture, the proposed strip and a question that returns to the example.
 
-[Lecture index](#where-to-start) · [Priorities](#which-changes-matter-most) · [Course sequence](#what-students-can-carry-forward) · [Materials](#materials) · [Comics](#comic-candidates)
+[Lecture index](#where-to-start) · [Colab demos](#colab-demos) · [Python and pandas](#python-and-pandas) · [Priorities](#which-changes-matter-most) · [Course sequence](#what-students-can-carry-forward) · [Materials](#materials) · [Comics](#comic-candidates)
 
 ## Where to start
 
@@ -23,6 +23,50 @@ The recommendations refer to the [lecture sources at dc54a61](https://github.com
 | <span id="lecture-11"></span>[11 · Visualization](11.md)<br>[Materials](11.md#materials) · [Comics](11.md#comic-previews) | The clinic audit | Show which rankings survive missing data. Settle the choice between two sites above the threshold. | 874 | 13 |
 
 Prose estimates exclude headings, pipe tables, standalone images and fenced blocks. Fenced lines include examples, diagrams and output. The guest slide deck sits outside these counts. SQL has 1,244 source lines including 261 lines of tables. Vision has 828 lines and over twice as much prose. The burden of each section matters more than a uniform length target.
+
+## Colab demos
+
+Open each demo in **Google Colab** from its lecture break. A fresh runtime should install the notebook’s packages, fetch its inputs and produce the first result without a local checkout. Keep terminal commands and VS Code instructions in a separate local guide.
+
+Use the [DataSci 217 link format](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/04/README.md?plain=1#L196). Lectures 01 through 10 lack direct Colab links. [Lecture 11](../../11/lecture_11.md#L48) has the right layout, but all three targets are missing from `main`. The proposed links below open the notebooks from `26-review`. Lecture 01 pairs the original and corrected examples at two breaks.
+
+**Lecture 02 needs matching input files.** Before running each notebook, use the [review version of the setup cell](02.md#colab-inputs). The default download selects an older Python script.
+
+| Lecture | First break | Second break | Third break |
+| --- | --- | --- | --- |
+| [01](01.md) | [Reproduce intake](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/01/demo/01a_reproduce_intake.ipynb) | [Unchecked](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/01/demo/02a_brittle_cleaning.ipynb) · [Checked](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/01/demo/02b_hardened_cleaning.ipynb) | [Find the bug](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/01/demo/03b_buggy_analysis.ipynb) · [Verify the fix](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/01/demo/03c_fixed_analysis.ipynb) |
+| [02](02.md) | [Audit the feed](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/02/demo/01a_streaming_filter.ipynb) | [Find 55 nights](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/02/demo/02a_lazy_join.ipynb) | [Investigate coverage](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/02/demo/03a_batch_report.ipynb) |
+| [03](03.md) | [Invoice total](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/03/demo/01a_setup_chinook.ipynb) | [Sales join](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/03/demo/02a_sql_basics.ipynb) | [Market leaders](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/03/demo/03a_complex_queries.ipynb) |
+| [04](04.md) | [Build an index](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/04/demo/01a_preprocessing.ipynb) | [Find entities](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/04/demo/02a_analysis.ipynb) | [Supporting passage](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/04/demo/03a_comparison.ipynb) |
+| [05](05.md) | [Score the boots](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/05/demo/01_fashion_scores.ipynb) | [Review queue](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/05/demo/02_review_queue.ipynb) | [Inspect errors](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/05/demo/03_fashion_errors.ipynb) |
+| [06](06.md) | [Decision boundary](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/06/demo/01b_visualizing_networks.ipynb) | [Dense baseline](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/06/demo/02_digits_dense.ipynb) | [Compare networks](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/06/demo/03a_digits_compare.ipynb) |
+| [07](07.md) | [Generate names](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/07/demo/01_microgpt.ipynb) | [Retrieve tickets](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/07/demo/02_embeddings_finetuning.ipynb) | [Audit prompts](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/07/demo/03_api_prompt_engineering.ipynb) |
+| [08](08.md) | [Fixed review](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/08/demo/01_agents.ipynb) | [Retrieve evidence](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/08/demo/02_rag_pipeline.ipynb) | [Choose a workflow](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/08/demo/03_workflows.ipynb) |
+| [09](09.md) | [Image changes](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/09/demo/01_image_inputs.ipynb) | [Frozen features](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/09/demo/02_transfer_features.ipynb) | [Review digits](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/09/demo/03_review_queue.ipynb) |
+| [10](10.md) | [Choose a test](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/10/demo/01_design.ipynb) | [Check follow up](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/10/demo/02_followup.ipynb) | [Decide on reminders](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/10/demo/03_decision.ipynb) |
+| [11](11.md) | [Workload and frequency](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/11/demo/01_count_rate.ipynb) | [Time and uncertainty](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/11/demo/02_compare_uncertainty.ipynb) | [Linked views](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/11/demo/03_linked_detail.ipynb) |
+
+Keep [Colab’s own Python runtime](https://research.google.com/colaboratory/runtime-version-faq.html). Use `%pip install -q pandas==3.0.5` in the first cell wherever the example uses pandas. Add the other packages to that same cell. Verify the imported version before showing output.
+
+* [Intake](../../01/demo/01a_reproduce_intake.md#L8), [SQL](../../03/demo/01a_setup_chinook.md#L19) and [digits](../../06/demo/03a_digits_compare.md#L20) leave pandas unpinned. The [experiment notebooks](../../10/demo/01_design.md#L18) allow several versions.
+* [Fashion classification](../../05/demo/01_fashion_scores.md#L8) and [clinic charts](../../11/demo/01_count_rate.md#L31) pin pandas 2.2.3. Check the Fashion labels against the existing category order. The [clinic charts](11.md#colab-links) reproduce exactly with pandas 3.0.5 in local Jupyter.
+
+## Python and pandas
+
+Carry forward [DataSci 217’s course environment](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/03/README.md?plain=1#L39). Use **Python 3.13** locally and **pandas 3.0.5** wherever pandas appears. The [223 authoring guidance](../../CLAUDE.md#L31) still specifies Python 3.12 and manual environment creation.
+
+For the optional local workflow, supply `.python-version` containing `3.13`, a `pyproject.toml` with direct dependencies and a generated `uv.lock`. [DataSci 217’s pandas project](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/04/demo/pyproject.toml) pins `pandas==3.0.5`. A minimum Python version alone can select a newer interpreter.
+
+| Setting | What students should see |
+| --- | --- |
+| [Supplied local project](01.md#which-python-ran-the-code) | Create the environment once, activate it and run [`uv sync`](https://docs.astral.sh/uv/concepts/projects/sync/). Choose the project interpreter in VS Code. |
+| [New dependency](https://docs.astral.sh/uv/concepts/projects/dependencies/) | Use `uv add` to record the package. Use `uv run` to run a project command. |
+| [Colab](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/04/README.md?plain=1#L143) | Keep the notebook’s `%pip` cell. Colab supplies its own interpreter. |
+| [Folder with only requirements.txt](02.md#python-and-pandas) | Label this alternative explicitly. Use `uv pip install -r requirements.txt` inside its own environment. |
+
+Six lectures contain 15 direct `pip install` examples. Replace the repeated setup in [01](01.md#which-python-ran-the-code), then distinguish required packages from optional tools in [03](03.md#python-and-pandas), [04](04.md#python-and-pandas), [05](05.md#project-packages), [07](07.md#project-packages) and [08](08.md#project-packages).
+
+Two results deserve a place in the lecture itself. [Lecture 02](02.md#python-and-pandas) measures two different memory footprints for the same text. [Lecture 11](11.md#python-and-pandas) shows how a clinic can disappear from a grouped report.
 
 ## Which changes matter most
 
