@@ -2,7 +2,7 @@
   "assignments": [
     {"number": "01", "source": "01/assignment", "checks_ref": "26-review"},
     {"number": "02", "source": "02/assignment"},
-    {"number": "03", "source": "03/assignment"},
+    {"number": "03", "source": "03/assignment", "checks_ref": "26-review"},
     {"number": "04", "source": "04/assignment"},
     {"number": "05", "source": "05/assignment"},
     {"number": "06", "source": "06/assignment"},
