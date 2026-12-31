@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="108" viewBox="0 0 860 108" role="img" aria-labelledby="title desc">
+  <title id="title">Preview and check a write inside a transaction before committing or rolling it back.</title>
+  <desc id="desc">BEGIN, Preview rows → Write, Insert, edit or delete → Verify, Check counts → Decide, Commit or roll back</desc>
+  <rect width="860" height="108" fill="#f6f9fa"/>
+  <g font-family="DejaVu Sans, sans-serif" text-anchor="middle" fill="#132e42">
+    <rect x="18" y="18" width="177" height="72" rx="7" fill="#e4edf6" stroke="#6c8da4"/>
+    <text x="106" y="48" font-size="18" font-weight="bold">BEGIN</text>
+    <text x="106" y="73" font-size="16">Preview rows</text>
+    <rect x="233" y="18" width="177" height="72" rx="7" fill="#e4edf6" stroke="#6c8da4"/>
+    <text x="321" y="48" font-size="18" font-weight="bold">Write</text>
+    <text x="321" y="73" font-size="16">Insert, edit or delete</text>
+    <path d="M195 54h34m-9-7 9 7-9 7" fill="none" stroke="#406077" stroke-width="2.5"/>
+    <rect x="448" y="18" width="177" height="72" rx="7" fill="#e4edf6" stroke="#6c8da4"/>
+    <text x="536" y="48" font-size="18" font-weight="bold">Verify</text>
+    <text x="536" y="73" font-size="16">Check counts</text>
+    <path d="M410 54h34m-9-7 9 7-9 7" fill="none" stroke="#406077" stroke-width="2.5"/>
+    <rect x="663" y="18" width="177" height="72" rx="7" fill="#dfefec" stroke="#83bdb4"/>
+    <text x="751" y="48" font-size="18" font-weight="bold">Decide</text>
+    <text x="751" y="73" font-size="16">Commit or roll back</text>
+    <path d="M625 54h34m-9-7 9 7-9 7" fill="none" stroke="#406077" stroke-width="2.5"/>
+  </g>
+</svg>

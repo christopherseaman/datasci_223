@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="198" viewBox="0 0 860 198" role="img" aria-labelledby="title desc">
+  <title id="title">A membership test selects A once whether the qualifying records are inline or named in a CTE.</title>
+  <desc id="desc">Inline subquery, Two A1C results for A → IN (SELECT …), Tests membership → Demographics, One row for A. WITH high_a1c AS …, Two A1C results for A → IN (SELECT …), Reads from high_a1c → Demographics, One row for A</desc>
+  <rect width="860" height="198" fill="#f6f9fa"/>
+  <g font-family="DejaVu Sans, sans-serif" text-anchor="middle" fill="#132e42">
+    <rect x="18" y="18" width="249" height="72" rx="7" fill="#e4edf6" stroke="#6c8da4"/>
+    <text x="142" y="48" font-size="18" font-weight="bold">Inline subquery</text>
+    <text x="142" y="73" font-size="16">Two A1C results for A</text>
+    <rect x="305" y="18" width="249" height="72" rx="7" fill="#e4edf6" stroke="#6c8da4"/>
+    <text x="429" y="48" font-size="18" font-weight="bold">IN (SELECT …)</text>
+    <text x="429" y="73" font-size="16">Tests membership</text>
+    <path d="M267 54h34m-9-7 9 7-9 7" fill="none" stroke="#406077" stroke-width="2.5"/>
+    <rect x="592" y="18" width="249" height="72" rx="7" fill="#dfefec" stroke="#83bdb4"/>
+    <text x="716" y="48" font-size="18" font-weight="bold">Demographics</text>
+    <text x="716" y="73" font-size="16">One row for A</text>
+    <path d="M554 54h34m-9-7 9 7-9 7" fill="none" stroke="#406077" stroke-width="2.5"/>
+    <rect x="18" y="108" width="249" height="72" rx="7" fill="#e4edf6" stroke="#6c8da4"/>
+    <text x="142" y="138" font-size="18" font-weight="bold">WITH high_a1c AS …</text>
+    <text x="142" y="163" font-size="16">Two A1C results for A</text>
+    <rect x="305" y="108" width="249" height="72" rx="7" fill="#e4edf6" stroke="#6c8da4"/>
+    <text x="429" y="138" font-size="18" font-weight="bold">IN (SELECT …)</text>
+    <text x="429" y="163" font-size="16">Reads from high_a1c</text>
+    <path d="M267 144h34m-9-7 9 7-9 7" fill="none" stroke="#406077" stroke-width="2.5"/>
+    <rect x="592" y="108" width="249" height="72" rx="7" fill="#dfefec" stroke="#83bdb4"/>
+    <text x="716" y="138" font-size="18" font-weight="bold">Demographics</text>
+    <text x="716" y="163" font-size="16">One row for A</text>
+    <path d="M554 144h34m-9-7 9 7-9 7" fill="none" stroke="#406077" stroke-width="2.5"/>
+  </g>
+</svg>

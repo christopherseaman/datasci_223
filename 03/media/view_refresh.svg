@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="198" viewBox="0 0 860 198" role="img" aria-labelledby="title desc">
+  <title id="title">After a cost falls below 1,000, a view drops the visit and a materialized view keeps it until refresh.</title>
+  <desc id="desc">View, Cost falls to 900 → Next query, Reads current rows → Visit excluded, Cost below 1,000. Materialized view, Cost falls to 900 → Next query, Still reads 1,000 → After refresh, Visit excluded</desc>
+  <rect width="860" height="198" fill="#f6f9fa"/>
+  <g font-family="DejaVu Sans, sans-serif" text-anchor="middle" fill="#132e42">
+    <rect x="18" y="18" width="249" height="72" rx="7" fill="#e4edf6" stroke="#6c8da4"/>
+    <text x="142" y="48" font-size="18" font-weight="bold">View</text>
+    <text x="142" y="73" font-size="16">Cost falls to 900</text>
+    <rect x="305" y="18" width="249" height="72" rx="7" fill="#e4edf6" stroke="#6c8da4"/>
+    <text x="429" y="48" font-size="18" font-weight="bold">Next query</text>
+    <text x="429" y="73" font-size="16">Reads current rows</text>
+    <path d="M267 54h34m-9-7 9 7-9 7" fill="none" stroke="#406077" stroke-width="2.5"/>
+    <rect x="592" y="18" width="249" height="72" rx="7" fill="#dfefec" stroke="#83bdb4"/>
+    <text x="716" y="48" font-size="18" font-weight="bold">Visit excluded</text>
+    <text x="716" y="73" font-size="16">Cost below 1,000</text>
+    <path d="M554 54h34m-9-7 9 7-9 7" fill="none" stroke="#406077" stroke-width="2.5"/>
+    <rect x="18" y="108" width="249" height="72" rx="7" fill="#e4edf6" stroke="#6c8da4"/>
+    <text x="142" y="138" font-size="18" font-weight="bold">Materialized view</text>
+    <text x="142" y="163" font-size="16">Cost falls to 900</text>
+    <rect x="305" y="108" width="249" height="72" rx="7" fill="#e4edf6" stroke="#6c8da4"/>
+    <text x="429" y="138" font-size="18" font-weight="bold">Next query</text>
+    <text x="429" y="163" font-size="16">Still reads 1,000</text>
+    <path d="M267 144h34m-9-7 9 7-9 7" fill="none" stroke="#406077" stroke-width="2.5"/>
+    <rect x="592" y="108" width="249" height="72" rx="7" fill="#dfefec" stroke="#83bdb4"/>
+    <text x="716" y="138" font-size="18" font-weight="bold">After refresh</text>
+    <text x="716" y="163" font-size="16">Visit excluded</text>
+    <path d="M554 144h34m-9-7 9 7-9 7" fill="none" stroke="#406077" stroke-width="2.5"/>
+  </g>
+</svg>

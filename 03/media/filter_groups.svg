@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="108" viewBox="0 0 860 108" role="img" aria-labelledby="title desc">
+  <title id="title">WHERE keeps 24 visits. GROUP BY creates three departments. HAVING keeps two with at least six visits.</title>
+  <desc id="desc">WHERE, 24 qualifying visits → GROUP BY, 3 departments → HAVING, 2 with at least 6 visits</desc>
+  <rect width="860" height="108" fill="#f6f9fa"/>
+  <g font-family="DejaVu Sans, sans-serif" text-anchor="middle" fill="#132e42">
+    <rect x="18" y="18" width="249" height="72" rx="7" fill="#e4edf6" stroke="#6c8da4"/>
+    <text x="142" y="48" font-size="18" font-weight="bold">WHERE</text>
+    <text x="142" y="73" font-size="16">24 qualifying visits</text>
+    <rect x="305" y="18" width="249" height="72" rx="7" fill="#e4edf6" stroke="#6c8da4"/>
+    <text x="429" y="48" font-size="18" font-weight="bold">GROUP BY</text>
+    <text x="429" y="73" font-size="16">3 departments</text>
+    <path d="M267 54h34m-9-7 9 7-9 7" fill="none" stroke="#406077" stroke-width="2.5"/>
+    <rect x="592" y="18" width="249" height="72" rx="7" fill="#dfefec" stroke="#83bdb4"/>
+    <text x="716" y="48" font-size="18" font-weight="bold">HAVING</text>
+    <text x="716" y="73" font-size="16">2 with at least 6 visits</text>
+    <path d="M554 54h34m-9-7 9 7-9 7" fill="none" stroke="#406077" stroke-width="2.5"/>
+  </g>
+</svg>

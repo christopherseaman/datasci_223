@@ -1,10 +1,10 @@
 # Week 03 bonus: SQL administration and dialect details
 
-The core lecture stops after a read-only CTE and window query. Use this file after the assignment for production-oriented patterns.
+The same query can produce different results in SQLite and DuckDB. Check date types, division and sort order when moving between engines.
 
 ## Safe data modification
 
-Use a scratch database for `INSERT`, `UPDATE`, and `DELETE`. Preview the exact rows with `SELECT`, include a narrow `WHERE`, and validate counts after the write. Use the examples below on a scratch copy.
+Use a scratch copy for these independent examples. Preview the exact rows with `SELECT`, include a narrow `WHERE` and check counts before committing.
 
 ```sql
 INSERT INTO review_queue (patient_id, reason)
@@ -20,11 +20,11 @@ DELETE FROM encounters
 WHERE encounter_date < '2010-01-01';
 ```
 
-Always run the matching `SELECT`, count affected rows, and use a transaction when the engine supports rollback.
+The insert adds one queue entry per qualifying visit. Two expensive visits by the same patient create two entries. Use `SELECT DISTINCT patient_id, 'high cost'` for one entry per patient within this batch.
 
 ## Dates, views, and performance
 
-`CAST`, `date_part`, `DATE_TRUNC`, views, materialized views, and `EXPLAIN` become useful when a query is reused or a table grows. Check the engine's dialect before moving a DuckDB query to SQLite or PostgreSQL.
+DuckDB's `DATE_TRUNC` keeps January 2024 separate from January 2025. Grouping by `date_part('month', encounter_date)` combines both under 1. In SQLite, use `strftime('%Y-%m', encounter_date)` for ISO dates.
 
 ```sql
 SELECT DATE_TRUNC('month', encounter_date) AS month, COUNT(*) AS visits
@@ -46,40 +46,41 @@ Filter early, select only needed columns, and inspect the plan before adding ind
 
 ## SQL and Python handoff
 
-Use SQL to reduce a cohort, then use pandas for plots or modeling. SQLite uses Python's standard library; DuckDB can return a DataFrame directly.
+Use SQL to reduce a cohort, then use pandas for plots or modeling. This SQLite query returns one row per department, including a separate group for missing department names if present.
 
 ```python
 import sqlite3
 import pandas as pd
+from contextlib import closing
 
-conn = sqlite3.connect("clinic.db")
-report = pd.read_sql_query(
-    "SELECT department, COUNT(*) AS visits FROM encounters GROUP BY department",
-    conn,
-)
+query = "SELECT department, COUNT(*) AS visits FROM encounters GROUP BY department"
+with closing(sqlite3.connect("clinic.sqlite")) as conn:
+    report = pd.read_sql_query(query, conn)
 ```
 
 ## Advanced patterns
 
-`NULLIF` prevents divide-by-zero errors. `NULLS FIRST`, `NULLS LAST`, `LIMIT`, `OFFSET`, `INSERT ... SELECT`, and `UPDATE ... FROM` are useful extensions after students can explain the row grain of the result.
+`NULLIF` converts a zero denominator to `NULL`. Multiplying by `1.0` gives 0.75 for 3 out of 4 even in SQLite, where integer division would return 0.
 
 ```sql
-SELECT numerator / NULLIF(denominator, 0) AS rate
+SELECT 1.0 * numerator / NULLIF(denominator, 0) AS rate
 FROM metrics;
 
-SELECT patient_id, lab_value
+SELECT lab_id, patient_id, value
 FROM labs
-ORDER BY lab_value NULLS LAST
+ORDER BY value NULLS LAST, lab_id
 LIMIT 50 OFFSET 100;
 ```
 
+The second query skips the first 100 results. A unique `lab_id` breaks ties, keeping records on the same page across repeated queries on unchanged data.
+
 ## Read files with DuckDB
 
-The core notebooks use SQLite and a frozen database. DuckDB also queries files directly. Use `read_csv_auto` to inspect inferred types or `read_parquet` to inspect a file with stored types. Verify the parsed column definitions and row count before treating the import as authoritative.
+The demos use a fixed SQLite database. DuckDB can read the track samples in `03/demo/` directly. CSV types are inferred and Parquet types are stored in the file.
 
 ```sql
 SELECT * FROM read_csv_auto('tracks_sample.csv') LIMIT 5;
 SELECT COUNT(*) FROM read_parquet('tracks_sample.parquet');
 ```
 
-Read the supplied SQLite database directly with Python's `sqlite3`, or use a matching SQLAlchemy driver to connect JupySQL. Dialect-specific attachment and import commands belong to the engine you actually connect to.
+The CSV preview shows five rows. Both files contain 50 distinct tracks. Matching counts alone would miss a changed price or a different set of track IDs.

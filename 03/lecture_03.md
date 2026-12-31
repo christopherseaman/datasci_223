@@ -2,34 +2,33 @@
 
 ## Links & Self-Guided Review
 
-<details>
-<summary>Details</summary>
+- [Analytics Technical Interview](https://christopherseaman.github.io/datasci_223/03/interview/) · SQL screening questions and worked answers
+- [Fivetran interview take-home](https://github.com/christopherseaman/five_twelve) · lead scoring project
+- [BONUS: SQL administration and dialect details](BONUS.md)
 
-- [DuckDB docs](https://duckdb.org/docs/) - embedded analytics database with strong CSV support
-- [JupySQL](https://jupysql.ploomber.io/) - SQL magics for notebooks
-- [SQL Style Guide (Mode)](https://mode.com/sql-tutorial/sql-style-guide/) - readable query conventions
-- [SQLite docs](https://www.sqlite.org/docs.html) - lightweight SQL reference
-- [PostgreSQL docs](https://www.postgresql.org/docs/) - production SQL dialect used widely in health systems
+<details>
+<summary>SQL documentation and style guide</summary>
+
+- [DuckDB docs](https://duckdb.org/docs/) · embedded analytics database with strong CSV support
+- [JupySQL](https://github.com/ploomber/jupysql) · SQL magics for notebooks
+- [SQL Style Guide](https://www.sqlstyle.guide/) · readable query conventions
+- [SQLite docs](https://www.sqlite.org/docs.html) · lightweight SQL reference
+- [PostgreSQL docs](https://www.postgresql.org/docs/) · production SQL dialect used widely in health systems
 
 </details>
 
 ## Outline
 
-- Why SQL still runs the data world
-- SQL in notebooks (JupySQL + DuckDB/SQLite)
-- SQL basics: comments, NULLs, SELECT/WHERE
-- Live demo 1
-- SQL statement structure and execution order
-- Importing data and defining tables
-- Filtering and aggregation (WHERE vs HAVING)
-- Joins, subqueries, CTEs, window functions
-- Views, performance basics, SQL + Python workflows
-- Live demo 2
-- Live demo 3
+| Topic | SQL methods | Demo |
+| --- | --- | --- |
+| Reading tables | Notebook connections, missing values, filters and counts | Measure invoice revenue |
+| Combining tables | Imports, grouped summaries, joins and logical query order | Reconcile line totals with invoices |
+| Comparing rows | Subqueries, named queries, windows, dates, views and Python | Rank genres within markets |
+| Reference | Data modification, performance and advanced SQL patterns | |
 
 ## Why SQL still runs the data world
 
-SQL is how data teams ask precise questions of large relational datasets. In health data science, it shows up everywhere: EHR extracts, claims data, public health reporting, and analytics layers under dashboards.
+Structured Query Language (SQL) works with tables of rows and columns. Counting rows in an encounter table measures visits. A single patient can contribute many visits.
 
 | Where SQL shows up | What you use it for |
 | --- | --- |
@@ -44,8 +43,8 @@ SQL is how data teams ask precise questions of large relational datasets. In hea
 
 | Strength | Why it helps in practice |
 | --- | --- |
-| Declarative | You state what you want, not how to compute it |
-| Scalable | Works on datasets larger than laptop RAM |
+| Declarative | SQL describes the result. The database chooses a plan. |
+| Scalable | The database can summarize millions of visits before Python loads the result. |
 | Transferable | Similar syntax across DuckDB, SQLite, PostgreSQL |
 | Composable | Queries can be layered and reused |
 
@@ -57,13 +56,17 @@ FROM demographics
 LIMIT 5;
 ```
 
+`SELECT` picks three columns. Without `ORDER BY`, `LIMIT 5` can return any five rows.
+
 ## SQL in notebooks (JupySQL + DuckDB/SQLite)
 
-DuckDB is an embedded analytics database that feels like SQLite but is optimized for analytics. JupySQL lets you run SQL directly in notebooks using `%sql` for single-line and `%%sql` for multi-line queries, and it works with any SQLAlchemy-supported engine (SQLAlchemy is a Python toolkit for database connections).
+DuckDB and SQLite run inside Python. DuckDB specializes in analytics on CSV and Parquet files. Python includes `sqlite3`.
+
+The demos’ `query(sql)` helper returns a pandas DataFrame from SQLite. JupySQL adds notebook commands called **magics** for writing SQL directly in cells. The examples below assume existing tables and show alternative ways to connect.
 
 ### JupySQL magics
 
-Use `%sql` for quick, single-line queries and `%%sql` for multi-line blocks you want to read like a full query.
+In a new local project, `uv add duckdb duckdb-engine jupysql pandas==3.0.5` records the dependencies. Select the project kernel before loading JupySQL.
 
 #### Reference Card: JupySQL magics
 
@@ -72,129 +75,143 @@ Use `%sql` for quick, single-line queries and `%%sql` for multi-line blocks you 
 | `%sql` | Single-line query | `%sql SELECT COUNT(*) FROM labs` |
 | `%%sql` | Multi-line query | `%%sql` (cell header) |
 
-#### Code Snippet: One-line query
+#### Code Snippet: One-line query on a connected database
 
 ```python
 %sql SELECT COUNT(*) FROM labs
 ```
 
+`COUNT(*)` counts all lab records, including those with missing results.
+
 ### DuckDB and SQLite connections
 
-Both use lightweight file-based databases, so connection strings point to a local file and keep everything reproducible.
+SQLAlchemy connects JupySQL to different engines. Each expects its own file format. A typo in a path can create a perfectly good empty database.
 
 #### Reference Card: Local connections
 
 | Engine | Connection string | Notes |
 | --- | --- | --- |
-| DuckDB | `duckdb:///clinic.db` | Fast analytics on local files |
-| SQLite | `sqlite:///clinic.db` | Portable file-based database |
+| DuckDB | `duckdb:///clinic.duckdb` | Fast analytics on local files |
+| SQLite | `sqlite:///clinic.sqlite` | Portable file-based database |
 
 #### Code Snippet: Connect to DuckDB
 
 ```python
-%sql duckdb:///clinic.db
+%load_ext sql
+%sql duckdb:///clinic.duckdb
 ```
+
+In SQLite, `SELECT name FROM sqlite_master WHERE type = 'table'` lists tables. `PRAGMA table_info(invoices)` lists columns. A positive `pk` marks a column’s position in the primary key that identifies each row.
 
 ### DuckDB + SQLite attachments
 
-DuckDB can attach a SQLite database directly so you can query it without conversion. This is DuckDB-specific.
+DuckDB can query a SQLite file directly through the SQLite extension.
 
 #### Reference Card: DuckDB SQLite attach
 
 | Step | Purpose | Example |
 | --- | --- | --- |
-| Install scanner | Load SQLite extension | `INSTALL sqlite_scanner` |
-| Attach DB | Connect file | `ATTACH 'chinook.sqlite' AS chinook (TYPE SQLITE)` |
+| Install scanner | Fetch SQLite extension | `INSTALL sqlite` |
+| Attach DB | Connect file for reading | `ATTACH 'chinook.sqlite' AS chinook (TYPE SQLITE, READ_ONLY)` |
 | List tables | Inspect schema | `SHOW TABLES FROM chinook` |
 
 #### Code Snippet: Attach SQLite in DuckDB
 
 ```sql
-INSTALL sqlite_scanner;
-LOAD sqlite_scanner;
-ATTACH 'chinook.sqlite' AS chinook (TYPE SQLITE);
+INSTALL sqlite;
+LOAD sqlite;
+ATTACH 'chinook.sqlite' AS chinook (TYPE SQLITE, READ_ONLY);
 SHOW TABLES FROM chinook;
 ```
 
-![SQL to pandas flow](media/sql_to_pandas.png)
+The list includes `invoices` and `invoice_items`. The prefix in `chinook.invoices` identifies the attached database.
+
+### SQL results in pandas
+
+![SQL and pandas both count five rows but find only four distinct names.](media/sql_to_pandas.png)
+
+Alice appears twice. Both rows contribute to the sum of 355,000, but `DISTINCT Name` returns Alice once.
 
 #### Reference Card: Notebook setup
 
 | Step | Command |
 | --- | --- |
-| Install | `pip install duckdb duckdb-engine jupysql pandas` |
 | Load magic | `%load_ext sql` |
 | Connect (DuckDB) | `%sql duckdb:///clinic.duckdb` |
 | Connect (SQLite) | `%sql sqlite:///clinic.sqlite` |
-| Return DataFrame | `result = %sql SELECT * FROM table` |
-| Capture to variable | `%%sql result << SELECT * FROM table` |
+| Capture one line | `result = %sql SELECT * FROM labs LIMIT 5` |
+| Capture a cell | `%%sql result <<` on the first line |
+| Return DataFrame | `result.DataFrame()` |
 
-#### Code Snippet: Minimal setup
+#### Code Snippet: Preview from the connected database
 
 ```python
-import duckdb
-
-%load_ext sql
-%sql duckdb:///clinic.db
-
 %%sql
 SELECT * FROM demographics
 LIMIT 5;
 ```
 
-#### Code Snippet: Return DataFrame (assignment)
+`%%sql` must start its own cell. `*` selects every column.
+
+#### Code Snippet: Capture one line
 
 ```python
 result = %sql SELECT * FROM demographics LIMIT 5
+preview = result.DataFrame()
 ```
 
-#### Code Snippet: Return DataFrame (variable capture)
+By default JupySQL captures a result set. `.DataFrame()` converts those same rows to pandas.
+
+#### Code Snippet: Capture a whole cell
 
 ```python
 %%sql invoice_counts <<
 SELECT BillingCountry, COUNT(*) AS invoice_count
-FROM invoices
+FROM chinook.invoices
 GROUP BY BillingCountry
-ORDER BY invoice_count DESC
+ORDER BY invoice_count DESC, BillingCountry
 ```
+
+`invoice_counts.DataFrame()` returns one count per country. `DESC` puts the largest counts first.
 
 ### Querying DataFrames with SQL
 
-DuckDB can query pandas DataFrames directly using replacement scans: use the DataFrame variable name in your SQL query. **Replacement scans must be enabled** when using SQLAlchemy connections (which JupySQL uses with connection strings).
+DuckDB’s **replacement scan** reads a DataFrame by name when no database table matches. With JupySQL, `python_scan_all_frames` lets DuckDB find variables in the notebook.
 
 #### Reference Card: DataFrame queries
 
 | Pattern | Usage |
 | --- | --- |
-| Enable scans (required) | `%sql SET python_scan_all_frames=true` |
-| Query DataFrame | `%sql SELECT * FROM df WHERE x >= 5` |
-| Capture result | `%%sql result << SELECT * FROM df` |
+| Search the calling frames | `%sql SET python_scan_all_frames=true` |
+| Query DataFrame | `%sql SELECT * FROM df WHERE age >= 35` |
+| Capture result | `result = %sql SELECT * FROM df` |
 
 #### Code Snippet: Query a DataFrame
 
 ```python
-# Assume we already have duckdb connected and pandas imported
-# Enable DataFrame replacement scans (required for SQLAlchemy connections)
+import pandas as pd
+
 %sql SET python_scan_all_frames=true
 
-# Create a DataFrame
 df = pd.DataFrame({
     'patient_id': [1, 2, 3, 4, 5],
     'age': [25, 30, 35, 40, 45],
+    'encounter_date': ['2023-12-31', '2024-01-01', '2024-01-02', '2024-01-03', '2024-01-04'],
     'department': ['Cardio', 'Neuro', 'Cardio', 'Neuro', 'Cardio']
 })
 
-# Query it with SQL (now works because replacement scans are enabled)
 %sql SELECT department, COUNT(*) AS count FROM df GROUP BY department
 ```
 
+Without a date filter, Cardio has three encounters and Neuro has two.
+
 ## SQL basics
 
-These are the building blocks of most queries. Treat them as a checklist when reading or writing SQL.
+`WHERE` keeps rows where the condition evaluates to true. Both false and unknown drop out.
 
 ### Comments, semicolons, and NULLs
 
-SQL statements end with semicolons, and comments start with `--`. NULL means missing, so comparisons need `IS NULL` rather than `=`.
+Semicolons separate statements. `--` starts a line comment. Even `NULL = NULL` evaluates to unknown.
 
 | Value | Interpretation | Correct check |
 | --- | --- | --- |
@@ -206,9 +223,9 @@ SQL statements end with semicolons, and comments start with `--`. NULL means mis
 
 | Pattern | Example | Notes |
 | --- | --- | --- |
-| Check missing | `WHERE lab_value IS NULL` | NULL is not equal to NULL |
-| Fill missing | `COALESCE(lab_value, 0)` | Replace NULL with default |
-| Safer filters | `WHERE lab_value IS NOT NULL` | Avoid accidental drops |
+| Check missing | `WHERE value IS NULL` | Keep records without results |
+| Fill missing | `COALESCE(test_name, 'unknown')` | Supply a display label |
+| Require a result | `WHERE value IS NOT NULL` | Keep measured values, including zero |
 
 #### Code Snippet: NULL safe filtering
 
@@ -219,32 +236,34 @@ WHERE value IS NOT NULL
 ORDER BY test_name;
 ```
 
+For three A1C records `(A, 8)`, `(A, 9)` and `(B, NULL)`, only A’s two results remain.
+
 ### COALESCE
 
-Use `COALESCE` to replace missing values with a default during queries.
+`COALESCE` returns the first nonmissing argument. Filling B’s missing lab result with zero would change the mean from 8.5 to 5.67.
 
 #### Reference Card: COALESCE
 
 | Function | Purpose | Example |
 | --- | --- | --- |
-| `COALESCE` | Fill NULLs | `COALESCE(lab_value, 0)` |
+| `COALESCE` | Default for missing text | `COALESCE(test_name, 'unknown')` |
 
-#### Code Snippet: Fill NULLs
+#### Code Snippet: Label missing results for display
 
 ```sql
-SELECT patient_id, COALESCE(lab_value, 0) AS lab_value_filled
+SELECT patient_id, value, COALESCE(CAST(value AS VARCHAR), 'missing') AS display_value
 FROM labs;
 ```
 
+`CAST` converts the number to text for display. The original `value` stays numeric for analysis.
+
 ### SELECT, WHERE, ORDER BY, LIMIT, DISTINCT
 
-This is the core of most queries: choose columns, filter rows, and order the output. Learn these first and most day-to-day SQL becomes readable.
-
-| patient_id | encounter_date | department | total_cost |
-| --- | --- | --- | --- |
-| 2009 | 2024-03-06 | Cardiology | 560.00 |
-| 2006 | 2024-03-01 | Emergency | 980.00 |
-| 2010 | 2024-02-28 | Emergency | 1500.00 |
+| encounter_id | patient_id | encounter_date | department | total_cost |
+| --- | --- | --- | --- | --- |
+| 103 | 2009 | 2024-03-06 | Cardiology | 560.00 |
+| 102 | 2006 | 2024-03-01 | Emergency | 980.00 |
+| 101 | 2010 | 2024-02-28 | Emergency | 1500.00 |
 
 #### Reference Card: Core clauses
 
@@ -253,8 +272,8 @@ This is the core of most queries: choose columns, filter rows, and order the out
 | `SELECT` | Choose columns | `SELECT patient_id, age` |
 | `WHERE` | Filter rows | `WHERE age >= 18` |
 | `ORDER BY` | Sort results | `ORDER BY total_cost DESC` |
-| `LIMIT` | Keep top N | `LIMIT 10` |
-| `DISTINCT` | Unique values | `SELECT DISTINCT department` |
+| `LIMIT` | Return at most N rows | `LIMIT 10` |
+| `DISTINCT` | Unique combinations of selected columns | `SELECT DISTINCT department` |
 
 #### Reference Card: WHERE operators
 
@@ -263,8 +282,12 @@ This is the core of most queries: choose columns, filter rows, and order the out
 | Comparisons | Match values | `age >= 18` |
 | Logical | Combine conditions | `age >= 18 AND sex = 'F'` |
 | `IN` | Match a set | `department IN ('ER', 'ICU')` |
-| `BETWEEN` | Match ranges | `total_cost BETWEEN 100 AND 500` |
+| `BETWEEN` | Include both endpoints | `total_cost BETWEEN 100 AND 500` |
 | `LIKE` | Pattern match | `test_name LIKE '%A1C%'` |
+
+![A search for a habitable planet returns Earth.](../02/media/xkcd_3311.png)
+
+Earth passes every filter. `<>` means “not equal”, so adding `AND star <> 'Sol'` excludes our solar system.
 
 #### Code Snippet: Basic filtering
 
@@ -272,25 +295,28 @@ This is the core of most queries: choose columns, filter rows, and order the out
 SELECT encounter_id, patient_id, department, total_cost
 FROM encounters
 WHERE total_cost >= 500
-ORDER BY total_cost DESC
+ORDER BY total_cost DESC, encounter_id
 LIMIT 5;
 ```
 
+All three visits qualify. Patient 2010 comes first at 1,500. `encounter_id` breaks ties in cost. Adding `AND department = 'Emergency'` keeps patients 2010 and 2006.
+
 ### CASE WHEN
 
-Use `CASE WHEN` to create conditional categories inside a query.
+`CASE` uses the first true condition. Put the narrowest age category first.
 
 #### Reference Card: CASE WHEN
 
 | Pattern | Purpose | Example |
 | --- | --- | --- |
-| `CASE WHEN ... THEN ... END` | Conditional logic | `CASE WHEN age >= 65 THEN 'senior' ELSE 'adult' END` |
+| `CASE WHEN ... THEN ... END` | Conditional logic | `CASE WHEN age >= 65 THEN 'senior' END` |
 
 #### Code Snippet: Conditional labels
 
 ```sql
 SELECT patient_id,
     CASE
+        WHEN age IS NULL THEN 'unknown'
         WHEN age >= 65 THEN 'senior'
         WHEN age >= 18 THEN 'adult'
         ELSE 'minor'
@@ -298,15 +324,19 @@ SELECT patient_id,
 FROM demographics;
 ```
 
+Both comparisons pass at 65, giving `'senior'`. Omitting the missingness check misclassifies unknown ages as `'minor'`.
+
 ### COUNT(DISTINCT ...)
 
-Use `COUNT(DISTINCT ...)` to count unique values instead of rows.
+`COUNT(*)` counts rows. `COUNT(column)` skips nulls. Adding `DISTINCT` counts each known value once.
 
 #### Reference Card: COUNT DISTINCT
 
-| Pattern | Purpose | Example |
-| --- | --- | --- |
-| `COUNT(DISTINCT col)` | Unique count | `COUNT(DISTINCT patient_id)` |
+| Expression | For `(A, 8)`, `(A, 9)` and `(B, NULL)` |
+| --- | --- |
+| `COUNT(*)` | All three A1C records |
+| `COUNT(value)` | Two measured results, both for A |
+| `COUNT(DISTINCT patient_id)` | Two known patients, A and B |
 
 #### Code Snippet: Unique patients per department
 
@@ -316,9 +346,9 @@ FROM encounters
 GROUP BY department;
 ```
 
-### DISTINCT vs GROUP BY
+A patient visiting two departments contributes once to each department’s count.
 
-Use `DISTINCT` for unique row combinations and `GROUP BY` when you need aggregates.
+### DISTINCT vs GROUP BY
 
 #### Reference Card: DISTINCT vs GROUP BY
 
@@ -335,9 +365,13 @@ FROM encounters
 ORDER BY department;
 ```
 
+The three sample encounters yield Cardiology and Emergency. Adding `patient_id` to the selection restores three distinct combinations.
+
+Without `GROUP BY`, a single aggregate summarizes the entire input. `ROUND(SUM(total_cost), 2)` returns 3,040.00 for these three visits.
+
 ### IN vs EXISTS
 
-Use `IN` for small sets and `EXISTS` for correlated subqueries.
+`IN` tests membership in a list or query result. `EXISTS` tests whether a nested query returns any rows. A **correlated subquery** refers to a column from the outer query.
 
 #### Reference Card: IN vs EXISTS
 
@@ -358,41 +392,42 @@ WHERE EXISTS (
 );
 ```
 
+`d` and `l` are table aliases. Two lab matches select the demographics row once. `SELECT 1` suffices because `EXISTS` tests only for a match.
+
 ### LIKE vs ILIKE
 
-Use `LIKE` for case-sensitive matching and `ILIKE` for case-insensitive matching when supported.
+`%` matches zero or more characters. `_` matches exactly one. `'Swe%'` matches any string beginning with `Swe`, including Sweden.
 
 #### Reference Card: LIKE vs ILIKE
 
 | Tool | Purpose | Example |
 | --- | --- | --- |
-| `LIKE` | Case-sensitive match | `test_name LIKE '%A1C%'` |
-| `ILIKE` | Case-insensitive match | `test_name ILIKE '%a1c%'` |
+| `LIKE` | Case sensitive in DuckDB, ignores ASCII case by default in SQLite | `test_name LIKE '%A1C%'` |
+| `ILIKE` | Ignore case in DuckDB or PostgreSQL | `test_name ILIKE '%a1c%'` |
 
 #### Code Snippet: Pattern matching
 
 ```sql
 SELECT patient_id, test_name
 FROM labs
-WHERE test_name ILIKE '%a1c%';
+WHERE LOWER(test_name) LIKE '%a1c%';
 ```
+
+Both engines match `HbA1c` and `A1C` because `LOWER` normalizes these letters. SQLite has no `ILIKE` operator.
 
 ## LIVE DEMO!
 
+[Find the invoice total in Colab](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/03/demo/01a_setup_chinook.ipynb)
+
 ## Importing data and defining tables
 
-Real projects start with files. You can load CSVs directly, scan Parquet for columnar files (columnar means values are stored by column for faster analytics), or create tables with explicit types for safer analysis.
+DuckDB can query files directly or copy their contents into database tables.
 
-```mermaid
-flowchart LR
-    A[Raw CSV/Parquet files] --> B[Ingest (read_csv_auto / read_parquet)]
-    B --> C[Typed table]
-    C --> D[Query and reuse]
-```
+![Check identifiers and dates before saving a reusable DuckDB table.](media/duckdb_import.svg)
 
 ### DuckDB `read_csv_auto`
 
-`read_csv_auto` is DuckDB-specific and auto-detects column types for quick exploration.
+`read_csv_auto` samples the file to infer column types. Check identifiers before trusting the inferred types.
 
 #### Reference Card: `read_csv_auto` (DuckDB)
 
@@ -403,12 +438,14 @@ flowchart LR
 #### Code Snippet: Quick CSV scan
 
 ```sql
-SELECT * FROM read_csv_auto('demographics.csv');
+SELECT * FROM read_csv_auto('demographics.csv') LIMIT 5;
 ```
+
+An integer column loses leading zeros. Set `types = {'patient_id': 'VARCHAR'}` in the reader to preserve IDs like `'00123'`.
 
 ### DuckDB `read_parquet`
 
-`read_parquet` is DuckDB-specific and reads columnar Parquet files efficiently.
+Parquet records column types in the file. Selecting two columns lets DuckDB skip the others.
 
 #### Reference Card: `read_parquet` (DuckDB)
 
@@ -419,12 +456,12 @@ SELECT * FROM read_csv_auto('demographics.csv');
 #### Code Snippet: Parquet scan
 
 ```sql
-SELECT * FROM read_parquet('encounters.parquet');
+SELECT patient_id, encounter_date FROM read_parquet('encounters.parquet');
 ```
 
 ### COPY for bulk load
 
-Use `COPY` when you need to ingest a large file quickly into a table.
+`COPY` appends rows to an existing table. Check the file’s column order against the destination first.
 
 #### Reference Card: COPY
 
@@ -441,9 +478,9 @@ FROM 'demographics.csv'
 (FORMAT CSV, HEADER true);
 ```
 
-### COPY for exports
+`HEADER true` skips the header row. Loading the same file twice can double the records unless a constraint rejects duplicates.
 
-Use `COPY ... TO` when you want to write query results to CSV or Parquet.
+### COPY for exports
 
 #### Reference Card: COPY TO
 
@@ -455,34 +492,38 @@ Use `COPY ... TO` when you want to write query results to CSV or Parquet.
 #### Code Snippet: Export to CSV and Parquet
 
 ```sql
-COPY (SELECT * FROM demographics LIMIT 100)
+COPY (SELECT * FROM demographics ORDER BY patient_id LIMIT 100)
 TO 'demographics_sample.csv' (HEADER, DELIMITER ',');
 
-COPY (SELECT * FROM demographics LIMIT 100)
+COPY (SELECT * FROM demographics ORDER BY patient_id LIMIT 100)
 TO 'demographics_sample.parquet' (FORMAT PARQUET);
 ```
 
-### CREATE TABLE AS COPY
+Ordering by unique patient ID aligns both exports from the same source.
 
-Create and populate a table in one step when you want an explicit schema.
+### CREATE TABLE and COPY
 
-#### Reference Card: CREATE TABLE AS COPY
+Declare the schema before loading when an unexpected type should stop the import.
 
-| Benefit | Use case |
+#### Reference Card: CREATE TABLE and COPY
+
+| Command | Effect |
 | --- | --- |
-| Single step | Reproducible loads |
-| Explicit types | Safer analysis |
+| `CREATE TABLE` | Define columns and types |
+| `COPY` | Load records into those columns |
 
 #### Code Snippet: Create table + load
 
 ```sql
 CREATE TABLE demographics (
-    patient_id INTEGER,
+    patient_id VARCHAR,
     age INTEGER,
     sex TEXT
-) AS COPY FROM 'demographics.csv'
-WITH (FORMAT CSV, HEADER true);
+);
+COPY demographics FROM 'demographics.csv' (FORMAT CSV, HEADER true);
 ```
+
+The text ID keeps `00123` intact. An age of `'unknown'` fails conversion to `INTEGER`.
 
 #### Reference Card: Common import patterns
 
@@ -500,24 +541,24 @@ CREATE TABLE demographics AS
 SELECT * FROM read_csv_auto('demographics.csv');
 ```
 
+This alternative creates the table in one statement using the query’s inferred types.
+
 ## Filtering and aggregation
 
-Filtering shrinks the data to what you need. Aggregation summarizes it to the level you want to report. Use `WHERE` to filter rows before grouping and `HAVING` to filter groups after aggregation; if you are unsure, start with `WHERE`.
+Grouping visits by department changes the **grain** to one row per department.
 
 ### WHERE vs HAVING
-
-`WHERE` filters raw rows, and `HAVING` filters aggregated groups after `GROUP BY`.
 
 #### Reference Card: WHERE vs HAVING
 
 | Clause | Applies to | Example |
 | --- | --- | --- |
-| `WHERE` | Rows before grouping | `WHERE total_cost > 500` |
-| `HAVING` | Groups after `GROUP BY` | `HAVING COUNT(*) > 3` |
+| `WHERE` | Rows before grouping | `WHERE encounter_date >= '2024-01-01'` |
+| `HAVING` | Groups after `GROUP BY` | `HAVING COUNT(*) >= 6` |
 
 ### GROUP BY and aggregates
 
-Aggregates like `COUNT` and `AVG` summarize each group into a single row of results.
+`COUNT(*)` includes visits with missing costs. `AVG(total_cost)` divides by the number with recorded costs.
 
 #### Reference Card: Aggregates
 
@@ -526,13 +567,11 @@ Aggregates like `COUNT` and `AVG` summarize each group into a single row of resu
 | `COUNT` | Row counts | `COUNT(*)` |
 | `AVG` | Mean | `AVG(total_cost)` |
 | `SUM` | Totals | `SUM(total_cost)` |
+| `MAX` | Largest recorded value | `MAX(total_cost)` |
 
-```mermaid
-flowchart LR
-    A[Raw rows] --> B[WHERE filters rows]
-    B --> C[GROUP BY aggregates]
-    C --> D[HAVING filters groups]
-```
+![WHERE keeps 24 visits. GROUP BY creates three departments. HAVING keeps two with at least six visits.](media/filter_groups.svg)
+
+The department counts below include all 24 visits before `HAVING`.
 
 | Department | Visit count | Avg cost |
 | --- | --- | --- |
@@ -545,7 +584,7 @@ flowchart LR
 | Tool | Example | Purpose |
 | --- | --- | --- |
 | `GROUP BY` | `GROUP BY department` | Define groups |
-| `HAVING` | `HAVING COUNT(*) > 3` | Filter groups |
+| `HAVING` | `HAVING COUNT(*) >= 6` | Filter groups |
 | Aggregates | `COUNT`, `AVG`, `SUM` | Summarize |
 
 #### Code Snippet: Filter then group
@@ -557,12 +596,17 @@ SELECT department,
 FROM encounters
 WHERE encounter_date >= '2024-01-01'
 GROUP BY department
+HAVING COUNT(*) >= 6
 ORDER BY avg_cost DESC;
 ```
 
+Oncology drops out with only five visits. SQL returns two summary rows, Cardiology then Primary Care. The same size rule in pandas `GroupBy.filter` keeps 19 individual visits.
+
+The cutoff removes the department with the highest average cost. Generalizing from the two remaining departments to the whole hospital risks [selection bias](media/xkcd_selection_bias.png).
+
 ### ROUND
 
-Use `ROUND` to tidy numeric summaries for reporting after you aggregate.
+Round after aggregation. Rounding each visit first can change the reported average.
 
 #### Reference Card: ROUND
 
@@ -578,33 +622,37 @@ FROM encounters
 GROUP BY department;
 ```
 
-![XKCD: Selection Bias](media/xkcd_selection_bias.png)
+An average of 812.496 rounds to 812.50. Trailing zeros depend on display formatting.
 
 ## Joins: combine tables safely
 
-Joins connect demographics, encounters, and lab results. Always join on keys and check for row explosion (many-to-many joins can multiply rows).
+Each matching pair creates a row. Two visits joined to three labs on patient ID alone produce six rows. Summing visit costs after that join triples the total.
 
 ### Joins
 
-Plan joins like data links: define the primary key, check duplicates, and test row counts before and after.
+Check the side that should supply one match. Many encounters per patient make sense. Many demographic matches per encounter suggest duplicate records.
 
 #### Reference Card: Join checks
 
 | Check | Why it matters | Quick test |
 | --- | --- | --- |
-| Key uniqueness | Prevent row explosion | `COUNT(*) vs COUNT(DISTINCT key)` |
-| Row counts | Detect unexpected growth | Compare counts pre/post join |
+| Key uniqueness | Identify repeats and missing IDs | Compare `COUNT(*)`, `COUNT(key)` and `COUNT(DISTINCT key)` |
+| Row counts | Detect unexpected growth | Compare row counts before and after the join |
+| Totals | Detect repeated contributions | Sum each visit’s cost once |
 
 #### Code Snippet: Pre-join key check
 
 ```sql
-SELECT COUNT(*) AS rows, COUNT(DISTINCT patient_id) AS patients
+SELECT COUNT(*) AS visits, COUNT(patient_id) AS known_ids,
+       COUNT(DISTINCT patient_id) AS patients
 FROM encounters;
 ```
 
+IDs `A, A, B, NULL` give counts 4, 3 and 2. One ID is missing and one repeats.
+
 ### Join types
 
-Join type determines which rows survive when keys are missing or unmatched.
+Shading shows which keys survive. Repeated keys can multiply rows.
 
 ![Join types](media/join_types.png)
 
@@ -617,6 +665,8 @@ Join type determines which rows survive when keys are missing or unmatched.
 | `RIGHT JOIN` | Right table | Rare in analytics |
 | `FULL JOIN` | Both tables | Audits, reconciliation |
 
+An SQL equality join on IDs `[7, NULL]` in both tables matches only 7. A pandas merge also pairs the two missing IDs.
+
 #### Code Snippet: Encounter + demographics
 
 ```sql
@@ -626,9 +676,11 @@ LEFT JOIN demographics AS d
     ON e.patient_id = d.patient_id;
 ```
 
+An unmatched encounter has `NULL` in `age` and `sex`. Test `d.patient_id IS NULL` for a missing match because matched patients can lack age too.
+
 ### ON vs USING
 
-Use `ON` when columns differ in name or you need a more complex condition. Use `USING` when column names match and you want a cleaner query.
+In a `LEFT JOIN`, conditions in `ON` restrict which records match while keeping every row on the left.
 
 #### Reference Card: ON vs USING
 
@@ -646,15 +698,29 @@ INNER JOIN demographics
 USING (patient_id);
 ```
 
-```mermaid
-flowchart LR
-    A[encounters.patient_id] -->|ON e.patient_id = d.patient_id| C[Join]
-    B[demographics.patient_id] -->|USING (patient_id)| C
+![SELECT * with ON returns both patient IDs. USING returns a single shared ID.](media/join_keys.svg)
+
+#### Code Snippet: Count A1C records and measurements separately
+
+| Patient history | `COUNT(*)` | `COUNT(l.patient_id)` | `COUNT(l.value)` |
+| --- | ---: | ---: | ---: |
+| A, two measured results | 2 | 2 | 2 |
+| B, one test without a result | 1 | 1 | 0 |
+| C, another test only | 1 | 0 | 0 |
+
+```sql
+SELECT d.patient_id, COUNT(*), COUNT(l.patient_id), COUNT(l.value)
+FROM demographics AS d
+LEFT JOIN labs AS l
+    ON l.patient_id = d.patient_id AND l.test_name = 'A1C'
+GROUP BY d.patient_id;
 ```
+
+Moving the test filter to `WHERE` removes C because `NULL = 'A1C'` is unknown.
 
 ### UNION ALL
 
-Use `UNION ALL` to stack compatible result sets without de-duplicating rows.
+`UNION ALL` stacks results by column position. `UNION` removes duplicates across the selected columns.
 
 #### Reference Card: UNION ALL
 
@@ -671,13 +737,11 @@ SELECT 'labs', COUNT(*) FROM labs
 ORDER BY table_name;
 ```
 
+Each count contributes one row. With two identical rows containing only patient ID 101, `UNION ALL` keeps both and `UNION` returns one.
+
 ## SQL statement structure and execution order
 
-SQL reads like English, but it executes in a specific order. When a query is confusing, rewrite it as a pipeline: join tables, filter rows, group, compute, then sort.
-
 ### Statement structure
-
-Write SQL in the order you want it to read: `SELECT` what you want, `FROM` where it lives, and `WHERE` how you filter.
 
 #### Reference Card: Readable structure
 
@@ -695,31 +759,25 @@ FROM demographics
 WHERE age >= 18;
 ```
 
+An unknown age fails this eligibility check because SQL cannot establish that it reaches 18.
+
 ### Execution order
 
-Execution happens from `FROM`/`JOIN` to `WHERE` to `GROUP BY`, then `SELECT` and `ORDER BY`, which explains why aliases are sometimes unavailable in `WHERE`.
+**Logical order** explains which rows each clause sees. The database can choose a different physical plan that gives the same answer.
 
 ![SQL execution order](media/reading_sql.png)
 
-Read a query top to bottom in this order:
-
-1. Build tables with `FROM` + `JOIN`
-2. Filter rows with `WHERE`
-3. Aggregate with `GROUP BY` and filter groups with `HAVING`
-4. Compute output with `SELECT`
-5. Sort and trim with `ORDER BY` + `LIMIT`
-
 #### Reference Card: Execution order (simplified)
 
-| Order | Clause |
-| --- | --- |
-| 1 | `FROM` + `JOIN` |
-| 2 | `WHERE` |
-| 3 | `GROUP BY` |
-| 4 | `HAVING` |
-| 5 | `SELECT` |
-| 6 | `ORDER BY` |
-| 7 | `LIMIT` |
+| Order | Clause | Visits by department and cost |
+| --- | --- | --- |
+| 1 | `FROM` + optional `JOIN` | A has 400, 550, 600, 700. B has 900, 1,000. |
+| 2 | `WHERE` | Five visits cost over 500 |
+| 3 | `GROUP BY` | A has three qualifying visits, B has two |
+| 4 | `HAVING` | Only A reaches three |
+| 5 | `SELECT` | A, 3 |
+| 6 | `ORDER BY` | Sort by count |
+| 7 | `LIMIT` | One row remains |
 
 #### Code Snippet: Readable query template
 
@@ -729,19 +787,27 @@ FROM encounters
 WHERE total_cost > 500
 GROUP BY department
 HAVING COUNT(*) >= 3
-ORDER BY visit_count DESC
+ORDER BY visit_count DESC, department
 LIMIT 5;
 ```
 
+`ORDER BY` can use the alias `visit_count`. `WHERE` cannot filter on that count because grouping has yet to happen.
+
+#### A single value inside a filter
+
+`WHERE total_cost = (SELECT MAX(total_cost) FROM encounters)` keeps visits at the maximum cost, 1,000. A grouped subquery can return several values. Use `IN` to test list membership or join on both cost and department for departmental maxima.
+
 ## LIVE DEMO!!
+
+[Reconcile the sales join in Colab](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/03/demo/02a_sql_basics.ipynb)
 
 ## Subqueries and CTEs
 
-Subqueries let you nest logic. CTEs (`WITH`) make that logic readable and reusable, which matters for multi-step cohort definitions (a cohort is a defined group of patients).
+A **subquery** is a query nested inside another statement. A **common table expression** (CTE) names a query result for use within that statement.
 
 ### Subqueries
 
-Use a subquery when you need a compact, one-off filter or calculation inside a larger query.
+A cohort is a group of eligible patients. `IN` preserves the grain of the starting table.
 
 #### Reference Card: Subqueries
 
@@ -753,7 +819,7 @@ Use a subquery when you need a compact, one-off filter or calculation inside a l
 #### Code Snippet: Subquery filter
 
 ```sql
-SELECT patient_id, age
+SELECT patient_id, age, sex
 FROM demographics
 WHERE patient_id IN (
     SELECT patient_id
@@ -762,9 +828,13 @@ WHERE patient_id IN (
 );
 ```
 
+Patient A qualifies twice with values 8 and 9, but `IN` selects A’s demographics row once.
+
+With roster IDs 1 and 2, `NOT IN (1, NULL)` returns neither. The comparison for 2 remains unknown. `NOT EXISTS` with a matching ID condition keeps 2 because no row matches it.
+
 ### CTEs
 
-Use a CTE when the logic has multiple steps or needs to stay readable across several joins or filters.
+Use `WITH` to name a step. A name alone changes nothing about duplicates.
 
 #### Reference Card: CTEs
 
@@ -772,12 +842,7 @@ Use a CTE when the logic has multiple steps or needs to stay readable across sev
 | --- | --- | --- |
 | `WITH name AS (...)` | Reuse readable steps | `WITH cohort AS (...)` |
 
-```mermaid
-flowchart LR
-    A[Main query] --> B[Inline subquery]
-    A --> C[CTE: WITH cohort AS (...)]
-    C --> D[Main query uses cohort]
-```
+![A membership test selects A once whether the qualifying records are inline or named in a CTE.](media/cohort_membership.svg)
 
 #### Reference Card: Subqueries vs CTEs
 
@@ -800,9 +865,15 @@ INNER JOIN high_a1c AS h
     ON d.patient_id = h.patient_id;
 ```
 
+| Use of `high_a1c` | Rows for A | Cause |
+| --- | ---: | --- |
+| `WHERE d.patient_id IN (SELECT patient_id FROM high_a1c)` | 1 | Membership test |
+| `INNER JOIN high_a1c` as written | 2 | One match per qualifying result |
+| Same join with `SELECT DISTINCT patient_id` inside the CTE | 1 | One match per patient |
+
 ## Window functions
 
-Window functions compute metrics across related rows without collapsing them. They are common in claims and encounter analytics (running totals, most recent visit, rank within a patient).
+Window functions calculate across related rows while retaining individual visits. `OVER` defines which rows enter the calculation. `PARTITION BY patient_id` restarts it for each patient.
 
 | patient_id | encounter_date | total_cost | running_cost |
 | --- | --- | --- | --- |
@@ -814,9 +885,10 @@ Window functions compute metrics across related rows without collapsing them. Th
 
 | Function | Use case | Example |
 | --- | --- | --- |
-| `ROW_NUMBER` | Order rows | `ROW_NUMBER() OVER (...)` |
-| `LAG` | Compare to previous | `LAG(total_cost)` |
-| `SUM` | Running totals | `SUM(total_cost) OVER (...)` |
+| `ROW_NUMBER()` | Sequence by visit date and ID | 1, 2, 3 |
+| `LAG(total_cost)` | Cost of previous visit | `NULL`, 220, 125 |
+| `SUM(total_cost)` | Total with only `PARTITION BY patient_id` | 755, 755, 755 |
+| `SUM(total_cost)` | Running total through each visit | 220, 345, 755 |
 
 #### Code Snippet: Running total per patient
 
@@ -826,24 +898,33 @@ SELECT patient_id,
     total_cost,
     SUM(total_cost) OVER (
         PARTITION BY patient_id
-        ORDER BY encounter_date
+        ORDER BY encounter_date, encounter_id
+        ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
     ) AS running_cost
 FROM encounters
-ORDER BY patient_id, encounter_date;
+ORDER BY patient_id, encounter_date, encounter_id;
 ```
+
+`ROWS` here includes the first visit through the current row. If the first two visits shared a date, ordering by date alone with the default window would give 345 twice. The encounter ID breaks ties. The final `ORDER BY` controls display.
+
+#### Code Snippet: Rank ties and choose a display order
+
+```sql
+SELECT department, patient_id, total_cost,
+    DENSE_RANK() OVER (PARTITION BY department ORDER BY total_cost DESC) AS cost_rank,
+    ROW_NUMBER() OVER (PARTITION BY department ORDER BY total_cost DESC, encounter_id) AS position
+FROM encounters;
+```
+
+Costs 900, 900 and 700 have ranks 1, 1 and 2. `ROW_NUMBER` gives positions 1, 2 and 3. Define ranks in a CTE, then filter by `cost_rank = 1` outside it to keep both leaders.
 
 ![XKCD: Proxy Variable](media/xkcd_proxy_variable.png)
 
 ## Data modification (INSERT, UPDATE, DELETE)
 
-These statements change data in place. Use them sparingly in analytics and favor scratch databases when you need to write.
+Practice writes on a scratch copy. In an explicit transaction, `ROLLBACK` cancels uncommitted changes.
 
-```mermaid
-flowchart LR
-    A[SELECT preview] --> B[INSERT/UPDATE/DELETE]
-    B --> C[Validate row counts]
-    C --> D[Commit or rollback]
-```
+![Preview and check a write inside a transaction before committing or rolling it back.](media/transaction.svg)
 
 #### Reference Card: Data modification statements
 
@@ -855,24 +936,24 @@ flowchart LR
 
 ### INSERT
 
-Use explicit column lists and treat inserts as append-only in analytics workflows.
+`INSERT` adds one row here. The column list fixes the meaning of each value.
 
 #### Code Snippet: Safe insert
 
 ```sql
-INSERT INTO solution (id, name)
+INSERT INTO solution (user, value)
 VALUES (1, 'Ada Lovelace');
 ```
 
-### UPDATE
+The mystery database uses a **trigger**, SQL that runs automatically after an insert. The saved value becomes a verdict.
 
-Always include a `WHERE` and check the affected rows before committing the change.
+### UPDATE
 
 #### Reference Card: UPDATE
 
 | Guardrail | Why it helps |
 | --- | --- |
-| `WHERE` required | Prevents full-table edits |
+| Restrict rows with `WHERE` | An omitted filter updates the whole table |
 | Preview first | Confirms target rows |
 
 #### Code Snippet: Safe update
@@ -883,9 +964,9 @@ SET total_cost = total_cost * 0.9
 WHERE department = 'Cardiology';
 ```
 
-### DELETE
+An initial cost of 100 becomes 90. A second run discounts it again to 81.
 
-Preview the rows with a `SELECT` first, then delete with the same `WHERE` filter.
+### DELETE
 
 #### Reference Card: DELETE
 
@@ -901,9 +982,11 @@ DELETE FROM encounters
 WHERE encounter_date < '2010-01-01';
 ```
 
+The strict inequality retains January 1 itself and visits with an unknown date.
+
 ## CAST
 
-Use `CAST` to convert types explicitly before comparisons or aggregations.
+In DuckDB, casting a timestamp to `DATE` removes the time before grouping.
 
 #### Reference Card: CAST
 
@@ -920,9 +1003,11 @@ GROUP BY CAST(encounter_date AS DATE)
 ORDER BY visit_date;
 ```
 
+In SQLite, `CAST('2026-10-31' AS DATE)` returns the integer 2026. Use [`date(encounter_date)`](https://www.sqlite.org/lang_datefunc.html) for ISO timestamps in SQLite.
+
 ## date_part
 
-Use `date_part` to extract date pieces for grouping and filtering.
+DuckDB’s `date_part('month', encounter_date)` returns the month number. January 2024 and January 2025 both contribute to month 1.
 
 #### Reference Card: date_part
 
@@ -941,7 +1026,7 @@ ORDER BY month;
 
 ## DATE_TRUNC
 
-Use `DATE_TRUNC` to bucket timestamps into consistent time windows.
+DuckDB’s `DATE_TRUNC` retains the year. The same visits produce separate groups for `2024-01-01` and `2025-01-01`.
 
 #### Reference Card: DATE_TRUNC
 
@@ -960,36 +1045,16 @@ ORDER BY month;
 
 ## Views and materialized views
 
-Views save a query definition. Materialized views store a cached snapshot of results, which can speed up dashboards at the cost of refresh time.
+![After a cost falls below 1,000, a view drops the visit and a materialized view keeps it until refresh.](media/view_refresh.svg)
 
 ### Views
-
-Use views to keep a canonical definition of common queries without duplicating SQL logic.
 
 #### Reference Card: Views
 
 | Property | Notes |
 | --- | --- |
 | Stored data | No |
-| Refresh | Always current |
-
-### Materialized views
-
-Use materialized views when you can afford scheduled refreshes in exchange for faster reads.
-
-#### Reference Card: Materialized views
-
-| Property | Notes |
-| --- | --- |
-| Stored data | Yes |
-| Refresh | Manual or scheduled |
-
-```mermaid
-flowchart LR
-    A[Query definition] --> B[View (no stored data)]
-    A --> C[Materialized view (stored snapshot)]
-    C --> D[Refresh schedule]
-```
+| Refresh | Each query reads the underlying data visible to its transaction |
 
 #### Code Snippet: Create a view
 
@@ -1000,7 +1065,20 @@ FROM encounters
 WHERE total_cost >= 1000;
 ```
 
-#### Code Snippet: Create a materialized view
+When a visit’s cost falls from 1,000 to 900, a new query sees it leave the view.
+
+### Materialized views
+
+In PostgreSQL, a [materialized view](https://www.postgresql.org/docs/current/sql-creatematerializedview.html) keeps that same visit until the next refresh. Reading the saved rows can speed up dashboards at the cost of stale results.
+
+#### Reference Card: Materialized views
+
+| Property | Notes |
+| --- | --- |
+| Stored data | Yes |
+| Refresh | Manual or scheduled |
+
+#### Code Snippet: Create a materialized view in PostgreSQL
 
 ```sql
 CREATE MATERIALIZED VIEW high_cost_encounters_mv AS
@@ -1011,14 +1089,9 @@ WHERE total_cost >= 1000;
 
 ## Performance basics
 
-Performance depends on reading less data and doing work once. A query plan is the database's step-by-step execution order; start with filters and clear joins before reaching for complex optimizations.
+`EXPLAIN` shows the database’s physical plan. DuckDB’s `EXPLAIN ANALYZE` executes the statement and measures each step.
 
-```mermaid
-flowchart LR
-    A[Query] --> B[EXPLAIN plan]
-    B --> C[Find slow step]
-    C --> D[Optimize: filter, index, join]
-```
+![Measure the expensive step, change one thing and confirm matching results before comparing speed.](media/query_plan.svg)
 
 ![XKCD: Complexity Analysis](media/xkcd_complexity_analysis.png)
 
@@ -1028,8 +1101,8 @@ flowchart LR
 | --- | --- |
 | Filter early | Less data to join and aggregate |
 | Select only needed columns | Reduces memory usage |
-| Use indexes (when supported) | Faster lookups |
-| Inspect query plans | Find slow steps |
+| Consider indexes | Speed up selective lookups |
+| Inspect query plans | Identify full scans and expensive joins |
 
 #### Code Snippet: Explain a query
 
@@ -1040,13 +1113,13 @@ FROM encounters
 GROUP BY department;
 ```
 
+DuckDB needs only `department` for this grouped count. SQLite’s `EXPLAIN QUERY PLAN` lists scans and index use.
+
 ## SQL + Python workflows
 
-SQL is great for filtering and aggregation; Python is great for modeling and visualization. Use SQL to reduce the dataset, then load the result into pandas for analysis. DuckDB and SQLite are easy local options; for external databases, connect via SQLAlchemy and reuse the same query strings.
+Filter and aggregate in SQL before loading the result into pandas. The result still has to fit in memory.
 
 ### SQL for reduction
-
-Use SQL to filter to cohorts, aggregate to reporting levels, and shrink the data before it hits memory.
 
 #### Reference Card: Reduction patterns
 
@@ -1064,9 +1137,9 @@ WHERE encounter_date >= '2024-01-01'
 GROUP BY department;
 ```
 
-### Python for analysis
+The filter removes the December Cardio visit from the five example rows. Both departments now have two visits. `query` below holds this SQL string.
 
-Load the reduced dataset into pandas for plots, modeling, and downstream feature engineering.
+### Python for analysis
 
 #### Reference Card: pandas entry points
 
@@ -1078,18 +1151,23 @@ Load the reduced dataset into pandas for plots, modeling, and downstream feature
 #### Code Snippet: pandas from SQLAlchemy
 
 ```python
+import pandas as pd
+from os import environ
+from sqlalchemy import create_engine
+
+engine = create_engine(environ["DATABASE_URL"])
 report = pd.read_sql(query, engine)
 ```
 
-### SQLite connections
+`DATABASE_URL` supplies the connection settings, including any credentials, outside the notebook. The database driver must match the URL’s dialect.
 
-Use SQLite for lightweight, file-based workflows that still support standard SQL.
+### SQLite connections
 
 #### Reference Card: SQLite
 
 | Tool | Usage |
 | --- | --- |
-| `sqlite3.connect` | `sqlite3.connect("clinic.db")` |
+| `sqlite3.connect` | `sqlite3.connect("clinic.sqlite")` |
 | `pd.read_sql_query` | `pd.read_sql_query(query, conn)` |
 
 #### Code Snippet: SQLite to pandas
@@ -1097,11 +1175,13 @@ Use SQLite for lightweight, file-based workflows that still support standard SQL
 ```python
 import sqlite3
 import pandas as pd
+from contextlib import closing
 
-conn = sqlite3.connect("clinic.db")
-query = "SELECT department, COUNT(*) AS visit_count FROM encounters GROUP BY department"
-report = pd.read_sql_query(query, conn)
+with closing(sqlite3.connect("clinic.sqlite")) as conn:
+    report = pd.read_sql_query(query, conn)
 ```
+
+`closing` closes the SQLite connection. A plain `with conn:` manages transactions but leaves the connection open.
 
 | Step | Tool | Output |
 | --- | --- | --- |
@@ -1114,45 +1194,31 @@ report = pd.read_sql_query(query, conn)
 | Method | Usage |
 | --- | --- |
 | `pd.read_sql` | `pd.read_sql(query, connection)` |
-| DuckDB to pandas | `duckdb.sql(query).df()` |
-| Save results | `df.to_parquet("outputs/report.parquet")` |
+| DuckDB to pandas | `con.sql(query).df()` |
+| Save results | `report.to_parquet("outputs/report.parquet")` |
 
-#### Code Snippet: SQLAlchemy connection
+#### Code Snippet: DuckDB to DataFrame
 
-```python
-import pandas as pd
-from sqlalchemy import create_engine
-
-engine = create_engine("postgresql://user:password@localhost:5432/clinic")
-query = "SELECT department, COUNT(*) AS visit_count FROM encounters GROUP BY department"
-report = pd.read_sql(query, engine)
-```
-
-#### Code Snippet: SQL to DataFrame
+In a notebook, close the earlier JupySQL connection with `%sql --close duckdb:///clinic.duckdb` before reopening the file. DuckDB rejects simultaneous connections with conflicting settings.
 
 ```python
 import duckdb
-import pandas as pd
 
-con = duckdb.connect("clinic.db")
-query = """
-SELECT department, COUNT(*) AS visit_count
-FROM encounters
-GROUP BY department
-"""
-report = con.execute(query).fetch_df()
-print(report.head())
+with duckdb.connect("clinic.duckdb") as con:
+    report = con.execute(query).fetch_df()
 ```
+
+Compare counts by department across connections because this query specifies no row order.
 
 ## LIVE DEMO!!!
 
-## Advanced SQL patterns (optional)
+[Compare market leaders in Colab](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/03/demo/03a_complex_queries.ipynb)
 
-These patterns are useful in production analytics but are not required for the demos.
+## Advanced SQL patterns (optional)
 
 ### NULLIF for safe division
 
-Use `NULLIF` to avoid divide-by-zero errors in ratios.
+`NULLIF` turns a zero denominator into `NULL`. Multiplying by `1.0` avoids integer division in SQLite, so 3 divided by 4 returns 0.75.
 
 #### Reference Card: NULLIF
 
@@ -1163,32 +1229,35 @@ Use `NULLIF` to avoid divide-by-zero errors in ratios.
 #### Code Snippet: Safe rate
 
 ```sql
-SELECT numerator / NULLIF(denominator, 0) AS rate
+SELECT 1.0 * numerator / NULLIF(denominator, 0) AS rate
 FROM metrics;
 ```
 
 ### ORDER BY NULLS FIRST/LAST
 
-Some dialects let you control where NULLs appear in sorted results.
+An explicit null order keeps missing results at the same end in SQLite and DuckDB.
 
 #### Reference Card: NULL ordering
 
 | Clause | Purpose | Example |
 | --- | --- | --- |
-| `NULLS FIRST` | NULLs at top | `ORDER BY lab_value NULLS FIRST` |
-| `NULLS LAST` | NULLs at end | `ORDER BY lab_value NULLS LAST` |
+| `NULLS FIRST` | NULLs at top | `ORDER BY value NULLS FIRST` |
+| `NULLS LAST` | NULLs at end | `ORDER BY value NULLS LAST` |
 
 #### Code Snippet: Explicit NULL ordering
 
 ```sql
-SELECT patient_id, lab_value
+SELECT patient_id, value
 FROM labs
-ORDER BY lab_value NULLS LAST;
+WHERE test_name = 'A1C'
+ORDER BY value NULLS LAST;
 ```
+
+The A1C values appear in the order `8, 9, NULL`.
 
 ### LIMIT and OFFSET
 
-Use pagination to fetch results in smaller chunks.
+Use a unique ordering key for reproducible pages. On a fixed table this query returns rows 101 through 150 when available.
 
 #### Reference Card: Pagination
 
@@ -1208,7 +1277,7 @@ LIMIT 50 OFFSET 100;
 
 ### INSERT ... SELECT
 
-Use query results to populate another table.
+Insert eligible visits into an existing snapshot table. A visit costing exactly 1,000 qualifies.
 
 #### Reference Card: INSERT SELECT
 
@@ -1219,14 +1288,14 @@ Use query results to populate another table.
 #### Code Snippet: Insert cohort
 
 ```sql
-INSERT INTO high_cost_encounters
-SELECT * FROM encounters
+INSERT INTO high_cost_snapshot (encounter_id, patient_id, total_cost)
+SELECT encounter_id, patient_id, total_cost FROM encounters
 WHERE total_cost >= 1000;
 ```
 
 ### UPDATE ... FROM
 
-Use joins to update rows based on another table.
+Each matched visit receives its department’s name. Require one source row per department ID to avoid ambiguous updates.
 
 #### Reference Card: UPDATE FROM
 

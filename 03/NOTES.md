@@ -1,25 +1,31 @@
 # Week 03 teaching notes
 
-## Find the table that answers the question
+## SQL in notebooks (JupySQL + DuckDB/SQLite)
 
-Point to InvoiceId in both tables. Ask which table lets you add each invoice total once.
+“InvoiceId appears in both tables. Which table lets us add each invoice total once?”
+
+## SQL basics
+
+“Patient A has two results. Patient B has a lab order with no result. We counted two patients and two measurements. Who supplied those measurements?”
 
 ## LIVE DEMO!
 
-Have students find the `pk` marker on `InvoiceId`. When both filters apply, the preview shows invoices 87, 271, and 326. Nina's store total uses all 412 invoices.
+“Check the `pk` marker on `InvoiceId`. Sweden and the minimum price leave invoices 87, 271 and 326. Which filter belongs in Nina’s store total? Neither. All 412 invoices contribute.”
 
-## Join sales lines and reconcile the total
+## Joins: combine tables safely
 
-On the two-line example, have someone say the duplicated total out loud. Then compute the two line values and add them.
+“A $10 invoice has two items, one for $4 and one for $6. The join prints $10 on each line. Which columns add up to $10?”
 
 ## LIVE DEMO!!
 
-Have students run the inner query first. It returns IDs 326 and 401 when grouped by country. Before the full audit, ask which counts change from invoices to lines and which totals should stay fixed after the joins.
+“The inner query returns invoice IDs 326 and 401 after grouping by country. Which counts should change when 412 invoices become 2,240 lines? Which total should still read $2,328.60 after the catalog joins?”
 
-## Rank genres within each market
+## Window functions
 
-Use Argentina to distinguish rank from display order. The two tied genres have the same revenue. Only one comes first alphabetically.
+“Two genres in Argentina earned $8.91 each. We need to sort them alphabetically for display. What happens if we use alphabetical order inside the revenue rank too?”
 
 ## LIVE DEMO!!!
 
-Have students identify the Argentina tie from the grouped rows before showing the rank. Ask which of the two rank-one rows survives `list_order = 1` and why. In the mystery, each checkpoint needs a key that connects the evidence to the next query.
+“Both Alternative & Punk and Rock have rank one. Which survives `list_order = 1`? Alphabetical order picks Alternative & Punk. The sales figures alone give us a tie.”
+
+“In the mystery, each clue needs a key that connects the evidence to the next query. Is a first name enough to identify one person?”

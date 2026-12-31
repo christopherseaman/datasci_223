@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="198" viewBox="0 0 860 198" role="img" aria-labelledby="title desc">
+  <title id="title">Check identifiers and dates before saving a reusable DuckDB table.</title>
+  <desc id="desc">CSV, read_csv_auto → Check inferred types, Keep 00123 as text → Save a typed table, Reuse in later queries. Parquet, read_parquet → Check stored types, Verify the date column → Save a typed table, Reuse in later queries</desc>
+  <rect width="860" height="198" fill="#f6f9fa"/>
+  <g font-family="DejaVu Sans, sans-serif" text-anchor="middle" fill="#132e42">
+    <rect x="18" y="18" width="249" height="72" rx="7" fill="#e4edf6" stroke="#6c8da4"/>
+    <text x="142" y="48" font-size="18" font-weight="bold">CSV</text>
+    <text x="142" y="73" font-size="16">read_csv_auto</text>
+    <rect x="305" y="18" width="249" height="72" rx="7" fill="#e4edf6" stroke="#6c8da4"/>
+    <text x="429" y="48" font-size="18" font-weight="bold">Check inferred types</text>
+    <text x="429" y="73" font-size="16">Keep 00123 as text</text>
+    <path d="M267 54h34m-9-7 9 7-9 7" fill="none" stroke="#406077" stroke-width="2.5"/>
+    <rect x="592" y="18" width="249" height="72" rx="7" fill="#dfefec" stroke="#83bdb4"/>
+    <text x="716" y="48" font-size="18" font-weight="bold">Save a typed table</text>
+    <text x="716" y="73" font-size="16">Reuse in later queries</text>
+    <path d="M554 54h34m-9-7 9 7-9 7" fill="none" stroke="#406077" stroke-width="2.5"/>
+    <rect x="18" y="108" width="249" height="72" rx="7" fill="#e4edf6" stroke="#6c8da4"/>
+    <text x="142" y="138" font-size="18" font-weight="bold">Parquet</text>
+    <text x="142" y="163" font-size="16">read_parquet</text>
+    <rect x="305" y="108" width="249" height="72" rx="7" fill="#e4edf6" stroke="#6c8da4"/>
+    <text x="429" y="138" font-size="18" font-weight="bold">Check stored types</text>
+    <text x="429" y="163" font-size="16">Verify the date column</text>
+    <path d="M267 144h34m-9-7 9 7-9 7" fill="none" stroke="#406077" stroke-width="2.5"/>
+    <rect x="592" y="108" width="249" height="72" rx="7" fill="#dfefec" stroke="#83bdb4"/>
+    <text x="716" y="138" font-size="18" font-weight="bold">Save a typed table</text>
+    <text x="716" y="163" font-size="16">Reuse in later queries</text>
+    <path d="M554 144h34m-9-7 9 7-9 7" fill="none" stroke="#406077" stroke-width="2.5"/>
+  </g>
+</svg>

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="860" height="198" viewBox="0 0 860 198" role="img" aria-labelledby="title desc">
+  <title id="title">SELECT * with ON returns both patient IDs. USING returns a single shared ID.</title>
+  <desc id="desc">ON, e.patient_id = d.patient_id → Two key columns, e.patient_id and d.patient_id. USING, (patient_id) → One shared key column, patient_id</desc>
+  <rect width="860" height="198" fill="#f6f9fa"/>
+  <g font-family="DejaVu Sans, sans-serif" text-anchor="middle" fill="#132e42">
+    <rect x="18" y="18" width="393" height="72" rx="7" fill="#e4edf6" stroke="#6c8da4"/>
+    <text x="214" y="48" font-size="18" font-weight="bold">ON</text>
+    <text x="214" y="73" font-size="16">e.patient_id = d.patient_id</text>
+    <rect x="449" y="18" width="393" height="72" rx="7" fill="#dfefec" stroke="#83bdb4"/>
+    <text x="645" y="48" font-size="18" font-weight="bold">Two key columns</text>
+    <text x="645" y="73" font-size="16">e.patient_id and d.patient_id</text>
+    <path d="M411 54h34m-9-7 9 7-9 7" fill="none" stroke="#406077" stroke-width="2.5"/>
+    <rect x="18" y="108" width="393" height="72" rx="7" fill="#e4edf6" stroke="#6c8da4"/>
+    <text x="214" y="138" font-size="18" font-weight="bold">USING</text>
+    <text x="214" y="163" font-size="16">(patient_id)</text>
+    <rect x="449" y="108" width="393" height="72" rx="7" fill="#dfefec" stroke="#83bdb4"/>
+    <text x="645" y="138" font-size="18" font-weight="bold">One shared key column</text>
+    <text x="645" y="163" font-size="16">patient_id</text>
+    <path d="M411 144h34m-9-7 9 7-9 7" fill="none" stroke="#406077" stroke-width="2.5"/>
+  </g>
+</svg>
