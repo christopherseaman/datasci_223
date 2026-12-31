@@ -17,28 +17,24 @@
 
 ## Why Memory Limits Sneak Up On Us
 
-A colleague wants monthly heart rate summaries for UCSF and ZSFG during 2024. Then comes a second request.
-
-> Could you also send me all the readings behind those numbers?
-
-Same files, same filters, same laptop. The first result has at most 24 rows. The second could crash the notebook.
+The size of a query result depends on what each row represents. Monthly heart rate averages for UCSF and ZSFG in 2024 take at most **24 rows** (2 sites × 12 months). Returning every reading behind those averages can exhaust the same laptop's memory.
 
 ### Laptop specs vs dataset footprints
 
-| Example dataset | On disk | Estimated in memory | Fits in 16 GB? |
+| Example dataset | On disk | Estimated in memory | On a 16 GB laptop |
 | --- | ---: | ---: | --- |
-| Intake forms (CSV) | 250 MB | 1.2 GB | Yes |
+| Intake forms (CSV) | 250 MB | 1.2 GB | Fits |
 | Longitudinal vitals (CSV) | 6 GB | 14 GB | Borderline |
-| EHR encounter log (CSV) | 18 GB | 42 GB | No |
+| EHR encounter log (CSV) | 18 GB | 42 GB | Too large |
 | Imaging metadata (Parquet) | 9 GB | 9 GB | Depends on the operation |
-| Claims archive (Parquet) | 120 GB | Depends on columns and types | What needs to fit? |
+| Claims archive (Parquet) | 120 GB | Depends on columns and types | Read only the required columns in batches |
 
 ![A 6 GB file expands to 14 GB. A temporary copy can push the same analysis beyond 16 GB.](media/memory_budget.svg)
 
 Decoding text and decompressing columns change the table's size. A join may need space for both tables and all their matches. That **peak memory** can dwarf the final result.
 
 <details>
-<summary>How much space does a string take in pandas 3?</summary>
+<summary>String storage in pandas 3</summary>
 
 A CSV contains `UCSF` and `ZSFG` repeated 5,000 times each. Both columns below display the dtype `str`.
 
@@ -47,7 +43,7 @@ A CSV contains `UCSF` and `ZSFG` repeated 5,000 times each. Both columns below d
 | Python | 530,000 bytes |
 | PyArrow | 120,000 bytes |
 
-Measured with Python 3.13, pandas 3.0.5 and PyArrow 25. The [pandas string default](https://pandas.pydata.org/docs/whatsnew/v3.0.0.html) depends on the installed packages. These figures cover one column.
+PyArrow packs the text into buffers, avoiding the overhead of individual Python strings. The [pandas string default](https://pandas.pydata.org/docs/whatsnew/v3.0.0.html) depends on the installed packages. These figures cover one column in Python 3.13 with pandas 3.0.5 and PyArrow 25.
 
 </details>
 
@@ -71,7 +67,7 @@ Measured with Python 3.13, pandas 3.0.5 and PyArrow 25. The [pandas string defau
 
 A CSV reader works through lines of text. Parquet stores chunks of each column together. A query that only needs heart rates can leave a long notes column on disk.
 
-Parquet divides records into **row groups**. Which groups can a January report skip?
+Parquet divides records into **row groups**. A January filter can skip entire groups when their stored date ranges exclude January.
 
 | Group | Earliest reading | Latest reading | Decision |
 | --- | --- | --- | --- |
@@ -80,7 +76,7 @@ Parquet divides records into **row groups**. Which groups can a January report s
 | C | January 13 | February 2 | Read and filter |
 | D | February 3 | February 28 | Skip |
 
-With suitable statistics the reader can rule out A and D. A CSV filter can discard unwanted rows early while still reading through the file.
+A and D fall entirely outside January. B and C overlap the month, so individual dates still need checking. A CSV filter can discard unwanted rows early while still reading through the file.
 
 ### Three objects worth knowing
 
@@ -92,7 +88,7 @@ With suitable statistics the reader can rule out A and D. A CSV filter can disca
 
 An **eager** operation runs immediately. A **lazy** operation adds to the plan. Polars uses explicit columns for keys. Expressions let its engine work on whole columns without a Python loop over records.
 
-#### Code Snippet: Try an expression on a small table
+#### Code Snippet: Mean and missing count
 
 ```python
 import polars as pl
@@ -102,7 +98,7 @@ hr = pl.col("heart_rate")
 check.select(hr.mean().alias("mean_hr"), hr.null_count().alias("missing"))
 ```
 
-The mean is 75. One reading is missing. The same expressions work on a lazy scan.
+`mean()` ignores the null, so the two recorded values average 75. `null_count()` reports the one missing reading. The same expressions work on a lazy scan.
 
 #### Reference Card: pandas → Polars
 
@@ -130,7 +126,7 @@ print(vitals.collect_schema())
 
 ### `select()` and `filter()`
 
-Which columns does Polars need for our colleague's detailed extract?
+`select()` chooses output columns. A filter can require additional columns from the source, even when they never appear in the result.
 
 ![The scan uses five of six columns. Facility supplies a filter, four columns reach the extract and notes stay on disk.](media/vitals_projection.svg)
 
@@ -146,7 +142,7 @@ extract = in_scope.select("patient_id", "timestamp", "heart_rate", "bmi")
 print(extract.explain())
 ```
 
-`explain()` shows the optimized plan. Look for these lines in the scan.
+`explain()` shows the optimized plan. The scan below reads five columns to return four.
 
 ```text
 Parquet SCAN [vitals.parquet]
@@ -156,7 +152,7 @@ SELECTION: ... facility ... timestamp ...
 
 - **Projection pushdown** reads just the five columns needed by the query.
 - **Predicate pushdown** moves the filters toward the scan.
-- `facility` helps choose rows, then disappears from the extract. Keep `in_scope` for the monthly report.
+- `facility` selects the two sites, then disappears from the extract. The monthly report needs it for grouping, so it starts from `in_scope`.
 
 Selecting the four output columns first hides `facility` from the filter. Polars raises `ColumnNotFoundError` while planning.
 
@@ -199,7 +195,9 @@ print(saved.collect_schema())
 print(saved.select(pl.len()).collect().item())
 ```
 
-For a large CSV conversion, use `pl.scan_csv(path).sink_parquet(destination)`. Each separate collection or sink can run the plan again.
+The saved file contains four columns and one row per qualifying reading. Counting its rows brings just one number into Python. Each separate collection or sink can run the plan again.
+
+For a large CSV conversion, use `pl.scan_csv(path).sink_parquet(destination)`.
 
 ![A clinician worries about the sheer number of measurements and the patient's family history of having a family.](media/xkcd_health_data.png)
 
@@ -209,27 +207,27 @@ For a large CSV conversion, use `pl.scan_csv(path).sink_parquet(destination)`. E
 
 ## Counting, Grouping and Joining at Scale
 
-### What does one row represent?
+### Row grain and keys
 
-The wearable extract has one row per segment. Noor wants to count **nights** with usable data. Name the **grain**, the unit of observation in each table.
+The **grain** of a table describes one row. A **key** identifies that row uniquely. Check a proposed key against the actual data before using it to join tables.
 
-| Table | One row per | Candidate key |
+| Table | One row per | Columns to check for uniqueness |
 | --- | --- | --- |
 | `user_profile` | Participant | `user_id` |
 | `sleep_diary` | Participant and bedtime date | `user_id, date` |
-| `sensor_hrv` | Five minute segment | `device_id, ts_start` |
+| `sensor_hrv` | Sensor record spanning five minutes | `device_id, ts_start` (repeats in the synthetic feed) |
 | `encounters` | Visit | `encounter_id` |
 | `vitals` | Measurement | `reading_id` when supplied |
 
-Two readings of 25.2500 at 00:01 and 00:02 give one distinct value but two observations. If `sensor.select("device_id", "ts_start").unique()` returns fewer rows than the input, some keys repeat.
+Two readings of 25.2500 at 00:01 and 00:02 give one distinct value but two observations. Conversely, `sensor.select("device_id", "ts_start").unique()` can return fewer rows than the input. Inspect repeated timestamps on one device before dropping records with potentially different measurements.
 
 *Adapted from DataCooker, Time Series, slide 3.*
 
 ### Distinct counts and prefix filters
 
-A clinic wants the share of patients with a recorded diagnosis code starting with `E11`. The denominator includes everyone with a qualifying diagnosis event at that site during the reporting period.
+The share of patients with an `E11` diagnosis uses two **patient** counts. The denominator includes everyone with an eligible diagnosis event at the site during the reporting period. The numerator counts those with at least one code starting with `E11`.
 
-| Site | Patient | Code | Starts with `E11`? |
+| Site | Patient | Code | Prefix match |
 | --- | --- | --- | --- |
 | North | A | E11.9 | Yes |
 | North | A | E11.65 | Yes |
@@ -237,7 +235,7 @@ A clinic wants the share of patients with a recorded diagnosis code starting wit
 | North | C | I10 | No |
 | South | B | I10 | No |
 
-North has two matches among four records. How many **patients** qualify? Should South appear in the report?
+North has two matching records out of four, both for A. Only **one of three patients** qualifies. South has one eligible patient and zero matches.
 
 #### Code Snippet: Count within the eligible population
 
@@ -251,9 +249,9 @@ by_site = eligible_events.group_by("site_id").agg(
 )
 ```
 
-Filtering **inside** the second aggregation preserves North's denominator and South's zero. Divide `matched` by `seen` only when `seen` is positive. Rank sites using the full fraction before rounding for display.
+Filtering **inside** the second aggregation preserves North's denominator and South's zero. Divide `matched` by `seen` only when `seen` is positive. Sort on the full fraction before rounding for display. For a fraction named `share`, break ties by site with `report.sort(["share", "site_id"], descending=[True, False])`.
 
-#### Reference Card: Which count would you put in SQL?
+#### Reference Card: Row, value and distinct counts
 
 | Count | Polars | SQL |
 | --- | --- | --- |
@@ -261,7 +259,7 @@ Filtering **inside** the second aggregation preserves North's denominator and So
 | Recorded IDs | `patient.count()` | `COUNT(patient_id)` |
 | Identifiable patients | `patient.drop_nulls().n_unique()` | `COUNT(DISTINCT patient_id)` |
 
-Polars counts null as a distinct value in `n_unique()`. Try IDs `[7, 7, null]` with heart rates `[70, 80, 120]`.
+For IDs `[7, 7, null]`, the three counts are **3, 2 and 1**. Polars includes null in `n_unique()`, so omitting `drop_nulls()` gives 2 distinct values. The corresponding heart rates are `[70, 80, 120]`.
 
 - One identifiable patient contributes two readings with a mean of 75.
 - All three readings qualify for a measurement average of 90. Report one unidentified reading separately.
@@ -269,16 +267,14 @@ Polars counts null as a distinct value in `n_unique()`. Try IDs `[7, 7, null]` w
 
 ### SQL interview practice
 
-> Return each site’s eligible patient count and the number with an E11 code. Keep sites with eligible patients and zero matches.
-
-Clarify whether B counts once overall or once at each site. Here B contributes to both site denominators.
+Define the unit of the result before writing the query. One row per site means B contributes once at North and once at South. Summing those site counts would count B twice across the system.
 
 `FROM` identifies the input. `GROUP BY` makes one result row per site. `SELECT` specifies what to return. A `WHERE` clause would filter rows before grouping.
 
-`LIKE 'E11%'` matches the prefix. Which rows would disappear if you added `WHERE code LIKE 'E11%'`?
+`LIKE 'E11%'` matches the prefix. Putting that condition in `WHERE` removes B and C before either count. North would report 100% and South would disappear.
 
 <details>
-<summary>Compare your reasoning with a SQL answer</summary>
+<summary>SQL equivalent using conditional aggregation</summary>
 
 `CASE` returns an ID for matching rows and null otherwise. `COUNT(DISTINCT ...)` ignores nulls and repeated IDs.
 
@@ -296,17 +292,15 @@ ORDER BY site_id
 | North | 3 | 1 | 33.3% |
 | South | 1 | 0 | 0% |
 
-The last column divides the two SQL counts. With that `WHERE` clause, North would report 100% and South would disappear.
+The last column divides the two SQL counts. Only the second count applies the prefix filter.
 
 </details>
 
-**Interview question.** West sent no events. How would you include West and distinguish it from South?
-
-Start with the site roster. A left join keeps every site, even without a matching row in `by_site`. South has a share of zero. West has no denominator. Which site needs a call about missing data?
+To include sites with **no events**, start with the site roster. A left join to `by_site` keeps every site. South's share is 0/1, or 0%. West sent no events, so its denominator is missing and its share is undefined. Check West's data feed before reporting a rate.
 
 ### `group_by` + `agg` + `join`
 
-The distinct patient count looks right after an analyst joins heart rates to encounters. Does the mean survive?
+Joining on patient ID alone pairs every reading with every visit for that patient. A distinct patient count can hide the extra rows.
 
 | Patient | Heart rates | Visits | Rows after matching on patient alone |
 | --- | --- | ---: | ---: |
@@ -326,17 +320,17 @@ wrong.select(pl.len(), patient.n_unique(), pl.mean("heart_rate"))
 | After the faulty join | 70 and 80 three times each, 120 once | 2 | 81.4 |
 | Each patient once | 75, 120 | 2 | 97.5 |
 
-A patient visiting two facilities creates another trap. Selecting visits at UCSF can still pull in that patient's ZSFG readings.
+A's three visits give each of A's readings three votes. The join produces seven rows and pulls the mean toward 75. Filtering visits to UCSF can still pull in the same patient's ZSFG readings when the join uses only patient ID.
 
-| Question | Approach |
+| Goal | Approach |
 | --- | --- |
-| Where was each measurement taken? | Group vitals by their own facility. Skip the encounter join. |
-| Which visit produced it? | Require a reliable encounter key. Check for missing and multiple matches. |
-| Should patients contribute equally? | Average within patient first, then average those results. |
+| Mean by measurement site | Group vitals by their own facility. Skip the encounter join. |
+| Match a reading to its visit | Require a reliable encounter key. Check for missing and multiple matches. |
+| Equal weight per patient | Average within patient first, then average those results. |
 
 Compare reading IDs before and after matching when available. One duplicated reading can hide one dropped reading.
 
-### Read the plan alongside the question
+### Check the join before aggregating
 
 A lab report groups HbA1c by age group and gender. Read this simplified optimized plan from the scans upwards.
 
@@ -359,15 +353,13 @@ print(report.explain())
 
 `validate="m:1"` permits many labs per patient and checks that profile keys are unique. A left join keeps labs without profiles. Check missing matches before interpreting the groups.
 
-Within one group, a patient contributes 6, 6 and 6. Another contributes 10. The mean reading is 7. The mean of patient averages is 8.
+Within one group, a patient contributes 6, 6 and 6. Another contributes 10. The plan averages four readings to get 7. Grouping by patient first gives two averages, 6 and 10, with a mean of 8.
 
 ### `sort()` and `sample()`
 
 ![A librarian sorts every book’s pages together by page number.](media/xkcd_2791.png)
 
-Ana has readings at 08:00 and 08:02. Bo has one at 08:01. How long since Ana's last reading?
-
-Sorting everyone together suggests one minute. Within Ana's records the gap is two minutes. A random sample could lose her first reading entirely.
+Compute gaps within each patient's ordered records. Ana has readings at 08:00 and 08:02. Bo has one at 08:01. A global time sort puts Bo just before Ana's second reading. Subtracting adjacent timestamps gives one minute instead of Ana's actual two. A random sample could lose her first reading entirely.
 
 | Goal | Method |
 | --- | --- |
@@ -379,9 +371,9 @@ Sorting everyone together suggests one minute. Within Ana's records the gap is t
 
 ![A fictional clock skips 2027 after a year of negative leap seconds.](media/xkcd_3343.png)
 
-Two readings five minutes apart can land on different dates. The diary labels nights by **bedtime**. For an overnight window from 22:00 through 06:59, which records belong to January 15?
+Two readings five minutes apart can land on different dates. For a diary keyed by **bedtime date**, the overnight window runs from 22:00 through 06:59 the next morning. Assigning the early hours to the previous date keeps the night together.
 
-| Local timestamp | Bedtime date | Eligible from January 15? |
+| Local timestamp | Bedtime date | Eligible from January 15 |
 | --- | --- | --- |
 | January 15, 00:20 | January 14 | No |
 | January 15, 23:58 | January 15 | Yes |
@@ -396,7 +388,7 @@ bedtime = (
 )
 ```
 
-Use segments that passed the quality check and have a verified participant ID. Assign bedtime dates **before** applying the diary cutoff.
+Use segments that passed the quality check and have a verified participant ID. Assign bedtime dates **before** applying the diary cutoff. The 00:20 reading belongs to January 14, even though its timestamp passes a January 15 filter.
 
 ```python
 overnight = segments.filter((hour >= 22) | (hour <= 6))
@@ -408,7 +400,7 @@ nightly = dated.group_by("user_id", "date").agg(
 roster = diary.join(nightly, on=["user_id", "date"], how="left", validate="1:1")
 ```
 
-The eligible diary dates on the left determine which nights survive. `validate="1:1"` checks key uniqueness on both sides. Use `pl.col("num_segments").fill_null(0)` for absent segments. Leave the mean heart rate missing.
+The eligible diary dates on the left determine which nights survive. `validate="1:1"` checks key uniqueness on both sides. An unmatched night has a null count and a null mean. Fill only the count with `pl.col("num_segments").fill_null(0)`. A heart rate of zero would be quite a different finding.
 
 Compare `pl.len()` with `pl.struct("user_id", "date").n_unique()`. Both should equal the number of eligible diary nights.
 
@@ -420,17 +412,17 @@ Compare `pl.len()` with `pl.struct("user_id", "date").n_unique()`. Both should e
 
 ### Pipeline anatomy
 
-Our colleague needs a report by measurement site. What would joining encounters buy us?
+Start the detailed extract and the summary from the same validated readings. Branch before aggregation so both outputs use identical filters.
 
 ![Raw measurements pass through validation into a monthly report. The detailed extract branches off before aggregation.](media/measurement_flow.svg)
 
 *Adapted from the course collection's DE flow diagram and the [raw, validated and reporting layers](https://learn.microsoft.com/en-us/azure/databricks/lakehouse/medallion) used in data engineering.*
 
-The facility is already in `vitals`. Skip the join. When matching is necessary, check the expected rows before aggregating.
+The measurement site is already in `vitals`. An encounter join adds no information to this grouping and risks multiplying readings.
 
 ### A configured report
 
-Let the analyst change sites and dates without editing Python.
+Store sites and reporting dates in YAML so the same calculation can run for different populations.
 
 ```yaml
 path: "data/vitals/*.parquet"
@@ -458,14 +450,14 @@ in_scope = pl.scan_parquet(config["path"]).filter(
 
 `closed="left"` includes the start and excludes the end. Adjacent years can share a boundary without counting midnight twice.
 
-| Reading | In the 2024 report? |
+| Reading | Included in 2024 |
 | --- | --- |
 | December 31, 2023 at 23:59 | No |
 | January 1, 2024 at 00:00 | Yes |
 | December 31, 2024 at 23:59 | Yes |
 | January 1, 2025 at 00:00 | No |
 
-Move the end forward one day. Would 24 rows still be the upper limit?
+Moving the end to January 2, 2025 admits a thirteenth month. Two sites can now produce **26 rows**.
 
 ### Monthly facility summary
 
@@ -496,7 +488,7 @@ If a heart rate is missing, `pl.len()` still counts the row. Add `pl.col("heart_
 
 ![Monthly mean heart rates in the two synthetic facilities. UCSF falls from January to February while ZSFG rises.](media/monthly_hr.svg)
 
-Convert the 24 rows when a plotting workflow expects pandas. Use one line per site.
+Convert the 24 summary rows when a plotting workflow expects pandas. Color and line pattern both identify the site.
 
 ```python
 import altair as alt
@@ -507,9 +499,11 @@ alt.Chart(result.to_pandas()).mark_line(point=True).encode(
 )
 ```
 
+UCSF's mean falls by 0.41 bpm from January to February while ZSFG's rises by 0.30 bpm. The vertical axis starts above zero, making these small changes easier to see.
+
 ### pandas vs Polars
 
-Why does this scan need only **three** columns? Compare keys, counts and means before comparing timings.
+The summary reads **three columns**. Facility and timestamp supply the filters and grouping keys. Heart rate supplies the mean. Compare keys, counts and means before comparing timings.
 
 | Engine | Query time | Peak process memory | Estimated result size |
 | --- | ---: | ---: | ---: |
@@ -519,7 +513,7 @@ Why does this scan need only **three** columns? Compare keys, counts and means b
 Both found **221,341 readings** across the same 24 groups. Both results fit in a kilobyte.
 
 <details>
-<summary>What exactly did the benchmark measure?</summary>
+<summary>Benchmark conditions and memory measurements</summary>
 
 Python 3.13 on four ARM cores. Each number is the median of three fresh processes with cached input in RAM. Query time excludes imports. Peak resident memory includes them. Each library estimates its own table size differently.
 
@@ -531,13 +525,13 @@ Both read facility, timestamp and heart rate from the same Parquet file. pandas 
 
 ![A possible streaming run levels off below the RAM limit while the eager run exceeds it.](media/memory_plateau.svg)
 
-A simple filter can finish one batch and release its memory. What if each incoming batch adds another million distinct patients to a running summary?
+A simple filter can finish one batch and release its memory. A grouped mean retains a running sum and count for each key. A million new patients per batch can add a million new groups each time.
 
 ![An illustrative resource monitor shows RAM rising from 6 to 13 GB even as CPU use falls.](media/resource_monitor.png)
 
-Watch the process in `htop` or Activity Monitor. The second run never levels off. What is it retaining?
+In `htop` or Activity Monitor, rising RAM usage with falling CPU usage can signal memory pressure. Check which operations retain data between batches.
 
-| Operation | What might grow? | First thing to try |
+| Operation | Potential memory cost | First thing to try |
 | --- | --- | --- |
 | Grouping | One running calculation per key | Check the number of groups |
 | Join | Every combination of repeated keys | Validate the relationship |
@@ -550,7 +544,7 @@ A preview limits the rows returned. A global sort before `head(20)` can still re
 
 ### Release a configured report
 
-Two nights have readings `[70, 70]` and `[50, 90]`. Both average 70. Could the monthly summary answer a question about peaks?
+Two nights with readings `[70, 70]` and `[50, 90]` both average 70. Their peaks are 70 and 90. A table of means loses that distinction.
 
 *Adapted from DataCooker, Time Series, slides 31 and 32.*
 
@@ -564,6 +558,8 @@ if published["num_vitals"].sum() != detail_count:
     raise ValueError("Monthly counts disagree with the saved extract")
 ```
 
+The 24 monthly counts sum to 221,341, matching the saved readings. A duplicated group can still mask a missing one, so check the keys separately.
+
 #### Reference Card: Before releasing the report
 
 | Check | Evidence |
@@ -574,14 +570,8 @@ if published["num_vitals"].sum() != detail_count:
 | Same calculations | Compare selected groups with their source readings |
 | Reproducible run | Log settings, row counts, elapsed time and output paths |
 
-From `02/demo`, the wearable report takes one configuration file.
-
-```bash
-uv run python 03a_batch_report.py --config 03a_config.yaml
-```
-
-Which nights count toward sensor coverage? Which have both measurements needed for a correlation?
+Report the denominator for each calculation. Sensor coverage counts diary nights with at least one usable segment. A correlation between sleep efficiency and heart rate variability uses only nights with both measurements.
 
 ## LIVE DEMO!!!
 
-[Audit the configured report in Colab](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/02/demo/03a_batch_report.ipynb) · [Local command and setup](BONUS.md)
+[Audit the configured report in Colab](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/02/demo/03a_batch_report.ipynb) · [Local command and setup](https://github.com/christopherseaman/datasci_223/blob/26-review/02/demo/DEMO_GUIDE.md)

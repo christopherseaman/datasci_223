@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 284" width="860" height="284" role="img" aria-labelledby="title desc">
-  <title id="title">Two requests from one source</title>
+  <title id="title">Two outputs from one source</title>
   <desc id="desc">One million readings enter. Filters select 221,341 readings. One output preserves those readings, the other summarizes them into 24 groups. The group counts must sum to the extract count.</desc>
   <rect width="860" height="284" fill="#f6f9fa"/>
   <g font-family="DejaVu Sans, sans-serif" font-size="17" text-anchor="middle" fill="#132e42">
@@ -30,6 +30,6 @@
     <text x="709" y="99">221,341 rows</text>
     <text x="709" y="199">One row per site per month</text>
     <text x="709" y="223">24 rows</text>
-    <text x="430" y="267" font-weight="bold" fill="#126861">Do the 24 monthly counts add up to 221,341?</text>
+    <text x="430" y="267" font-weight="bold" fill="#126861">The 24 monthly counts sum to 221,341 readings.</text>
   </g>
 </svg>

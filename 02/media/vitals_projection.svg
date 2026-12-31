@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 334" width="860" height="334" role="img" aria-labelledby="title desc">
-  <title id="title">Why read five columns to return four?</title>
+  <title id="title">Reading five columns to return four</title>
   <desc id="desc">Polars reads five of the six available columns. It uses facility and timestamp for filtering, drops facility and never reads the note column.</desc>
   <rect width="860" height="334" fill="#f6f9fa"/>
   <g font-family="DejaVu Sans, sans-serif" font-size="18" fill="#132e42">

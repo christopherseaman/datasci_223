@@ -1,15 +1,27 @@
+---
+jupyter:
+  jupytext:
+    text_representation:
+      extension: .md
+      format_name: markdown
+      format_version: '1.3'
+  kernelspec:
+    display_name: Python 3
+    language: python
+    name: python3
+---
+
 # Demo 2. Find the 55-night discrepancy
 
-The first morning includes 137 usable segments from the previous bedtime. Noor's draft groups them by the calendar date on the watch. Change the key while holding the diary roster and quality filter fixed. Check whether the draft's 1,043 sensor nights survive.
+Noor wants to verify the 1,043 covered nights in her draft. The watch records calendar dates, but the diary labels each night by bedtime. Hold the diary roster and quality filter fixed while changing the date key.
 
-Run this notebook from top to bottom in Colab or local Jupyter. It installs the demo dependencies. When the source files are absent, it fetches them and generates the synthetic wearable tables locally.
+Run the cells from the top. The setup downloads missing files and generates the synthetic tables in an empty folder. If Colab asks for a restart, restart and run from the top again.
 
 ```python
-%pip install -q "polars==1.35.2" "numpy>=1.26,<3" "PyYAML>=6,<7" "Faker>=20,<41" "matplotlib>=3.9,<4"
+%pip install -q polars==2.2.0 numpy==2.6.0 PyYAML==6.0.5 Faker==40.83.0 matplotlib==3.11.2
 ```
 
 ```python
-from os import environ
 from pathlib import Path
 import subprocess
 import sys
@@ -18,21 +30,11 @@ from urllib.request import urlopen
 import matplotlib.pyplot as plt
 import polars as pl
 
-upstream = "https://raw.githubusercontent.com/christopherseaman/datasci_223"
-published = f"{upstream}/main/02/demo"
-original_inputs = f"{upstream}/cb57dc999520373c63f206d9b80152dc0a69b8e8/02/demo"
-assets = {
-    "generate_demo_data.py": published,
-    "data_dictionary.yaml": original_inputs,
-    "03a_batch_report.py": published,
-    "03a_config.yaml": published,
-}
-
-for filename, release in assets.items():
-    path = Path(filename)
-    if not path.exists():
-        with urlopen(f"{environ.get('DATASCI_223_DEMO_URL', release)}/{filename}", timeout=30) as response:
-            path.write_bytes(response.read())
+base = "https://raw.githubusercontent.com/christopherseaman/datasci_223/3fdf341a01f57ac5c91139e2d32773812dd00916/02/demo"
+for name in ["generate_demo_data.py", "data_dictionary.yaml"]:
+    if not Path(name).exists():
+        with urlopen(f"{base}/{name}", timeout=30) as response:
+            Path(name).write_bytes(response.read())
 
 sensor_files = Path("data/sensor_hrv")
 available = [
@@ -41,90 +43,135 @@ available = [
     Path("data/user_profile.parquet").is_file(),
 ]
 if any(available) and not all(available):
-    raise FileNotFoundError("The local wearable dataset is incomplete. Use a fresh notebook folder.")
+    raise FileNotFoundError("Incomplete wearable dataset. Use a fresh notebook folder.")
 if not any(available):
     subprocess.run(
         [sys.executable, "generate_demo_data.py", "--rows", "150000", "--output-dir", "data"],
         check=True,
     )
-
-Path("outputs").mkdir(exist_ok=True)
 ```
 
+## Test the proposed segment key
 
-## Check the calendar mapping
-
-Predict which timestamps fall before the January 15 bedtime cutoff. Two readings separated by five minutes can have different calendar dates and belong to the same bedtime.
+Demo 1 saved timestamps and heart rates. Reopen the original feed for device IDs and quality scores.
 
 ```python
 from datetime import date, datetime
 
-sample = pl.DataFrame({"ts_start": [
-    datetime(2024, 1, 15, 0, 20),
-    datetime(2024, 1, 15, 23, 58), datetime(2024, 1, 16, 0, 3)
-]})
+sensor = pl.scan_parquet("data/sensor_hrv/*.parquet")
+key_counts = sensor.select(
+    pl.len().alias("records"),
+    pl.struct("device_id", "ts_start").n_unique().alias("device_times"),
+).collect()
+display(key_counts)
+assert key_counts.row(0) == (150_000, 129_664)
+```
+
+The generator samples device times with replacement. Its 150,000 records contain 129,664 distinct device times. Before discarding repeated keys, check whether their measurements agree.
+
+## Assign two dates to each usable overnight record
+
+The synthetic data pairs each watch with one participant by number. For example, `DEV-00023` belongs to `USER-00023`. A real study needs a verified device assignment table.
+
+```python
 ts = pl.col("ts_start")
-keys = sample.with_columns(
+hour = ts.dt.hour()
+bedtime = pl.when(hour <= 6).then(ts.dt.offset_by("-1d")).otherwise(ts)
+overnight = sensor.filter(
+    pl.col("missingness_score") <= 0.35,
+    (hour >= 22) | (hour <= 6),
+).with_columns(
+    pl.col("device_id").str.replace("DEV-", "USER-").alias("user_id"),
     ts.dt.date().alias("calendar_date"),
-    pl.when(ts.dt.hour() <= 6).then(ts.dt.offset_by("-1d").dt.date())
-    .otherwise(ts.dt.date()).alias("bedtime_date"),
-).with_columns((pl.col("bedtime_date") >= date(2024, 1, 15)).alias("eligible"))
-display(keys)
-assert keys["eligible"].to_list() == [False, True, True]
+    bedtime.dt.date().alias("bedtime_date"),
+)
+
+examples = pl.col("user_id").is_in(["USER-00000", "USER-00023"])
+display(overnight.filter(examples, ts == datetime(2024, 1, 18, 6, 10))
+        .select("user_id", "ts_start", "heart_rate", "hrv_sdnn", "calendar_date", "bedtime_date")
+        .sort("user_id", "heart_rate").collect())
 ```
 
-## Reproduce the draft
+At 06:10, participant 23 has two readings, 44 and 48 bpm. Both records contribute to the nightly mean of SDNN, a measure of heart rate variability. Either record establishes coverage for January 17.
 
-Count eligible nights directly from the diary. Then attach one sensor summary per participant and calendar date using the draft's key.
+## Compare both keys against the same diary
+
+Apply the January 15 cutoff after assigning dates. That excludes the 137 usable readings from the previous bedtime when calculating corrected coverage.
 
 ```python
-from runpy import run_path
-import yaml
+start = date(2024, 1, 15)
+key = ["user_id", "date"]
+diary = pl.scan_parquet("data/sleep_diary.parquet").filter(pl.col("date") >= start).select(key)
+eligible = diary.select(pl.len()).collect().item()
 
-functions = run_path("03a_batch_report.py")
-config = yaml.safe_load(Path("03a_config.yaml").read_text())
-diary = functions["scan_eligible_diary"](config)
-eligible = diary.select(pl.len()).collect(engine="streaming").item()
-calendar_nights = functions["summarize_sensor_nights"](config, ts.dt.date())
-draft = diary.join(calendar_nights, on=["user_id", "date"], how="left", validate="1:1")
-draft_with_sensor = draft.select(pl.col("num_segments").is_not_null().sum()).collect().item()
-print(f"Draft coverage: {draft_with_sensor:,} of {eligible:,} diary nights")
+draft = (overnight.filter(pl.col("calendar_date") >= start)
+         .group_by("user_id", pl.col("calendar_date").alias("date"))
+         .agg(pl.len().alias("draft_segments")))
+nightly = (overnight.filter(pl.col("bedtime_date") >= start)
+           .group_by("user_id", pl.col("bedtime_date").alias("date"))
+           .agg(pl.len().alias("num_segments"),
+                pl.mean("hrv_sdnn").alias("night_mean_sdnn")))
+
+joined = (diary.join(draft, on=key, how="left", validate="1:1")
+          .join(nightly, on=key, how="left", validate="1:1"))
+print(joined.explain())
 ```
 
-The draft finds 1,043 matches. The [report script](https://github.com/christopherseaman/datasci_223/blob/main/02/demo/03a_batch_report.py) applies the same bedtime rule as the example. Find both left joins in the plan and check which table supplies the rows each join must preserve.
+Find the two aggregations in the plan. Grouping first gives each diary row at most one match per join.
+
+Predict the SQL counts before filling nulls. Which counts all eligible nights, `COUNT(*)` or `COUNT(num_segments)`? Polars lets us query the collected table directly with `roster.sql()`.
 
 ```python
-roster = functions["build_night_roster"](config)
-print(roster.explain())
-```
-
-```python
-counts = roster.select(
-    pl.len().alias("eligible"),
-    pl.struct("user_id", "date").n_unique().alias("unique_nights"),
-    (pl.col("num_segments") > 0).sum().alias("with_sensor"),
-    (pl.col("num_segments") == 0).sum().alias("without_sensor"),
-).collect(engine="streaming")
+roster = joined.collect(engine="streaming")
+calendar = pl.col("draft_segments")
+corrected = pl.col("num_segments")
+counts = roster.sql("""
+    SELECT COUNT(*) AS diary_rows,
+           COUNT(draft_segments) AS draft_matches,
+           COUNT(num_segments) AS bedtime_matches
+    FROM nights
+""", table_name="nights")
 display(counts)
-row = counts.row(0, named=True)
-assert eligible == row["eligible"] == row["unique_nights"]
-assert eligible == row["with_sensor"] + row["without_sensor"]
-missing = roster.filter(pl.col("num_segments") == 0).select(
-    "user_id", "date", "num_segments", "night_mean_sdnn"
-).limit(5).collect(engine="streaming")
-assert missing["night_mean_sdnn"].null_count() == missing.height
-display(missing)
-plt.bar(["Draft date key", "Bedtime key"],
-        [draft_with_sensor, row["with_sensor"]], label="Usable sensor data")
-without_sensor = [eligible - draft_with_sensor, row["without_sensor"]]
-missing_bars = plt.bar(["Draft date key", "Bedtime key"], without_sensor,
-                       bottom=[draft_with_sensor, row["with_sensor"]],
-                       label="Without usable sensor data")
-plt.bar_label(missing_bars, labels=without_sensor, padding=3)
-plt.margins(y=0.1)
-plt.ylabel("Eligible diary nights")
-plt.legend()
+assert counts.row(0) == roster.select(pl.len(), calendar.count(), corrected.count()).row(0)
+assert eligible == roster.height == roster.select(pl.struct(key).n_unique()).item()
+```
+
+`COUNT(*)` includes all 1,050 nights. `COUNT(num_segments)` skips nulls, so it counts 988 matches. Filling missing counts with zero first would make both SQL counts return 1,050.
+
+## Explain the difference of 55 nights
+
+How many individual nights changed status between the two counts? Polars uses `~` to reverse a condition, so `~after` selects nights missing a bedtime match.
+
+```python
+before = calendar.is_not_null()
+after = corrected.is_not_null()
+changes = roster.select(
+    (before & after).sum().alias("Both"),
+    (before & ~after).sum().alias("Calendar only"),
+    (~before & after).sum().alias("Bedtime only"),
+    (~before & ~after).sum().alias("Neither"),
+)
+display(changes)
+both, lost, gained, neither = changes.row(0)
+assert (both, lost, gained, neither) == (986, 57, 2, 5)
+
+fig, ax = plt.subplots(figsize=(7, 2))
+bars = ax.barh(["Bedtime only", "Calendar only"], [gained, lost])
+ax.bar_label(bars, padding=4)
+ax.margins(x=0.12)
+ax.set_xlabel("Diary nights whose coverage changed")
 plt.show()
 ```
 
-Checkpoint. The corrected count is 988 matches out of 1,050 diary nights. The draft understated the number of diary-only nights by 55, from 62 down to 7. An inner join with the correct key would drop all 62 diary-only nights. Keep them, and send both counts to Noor so she can check how many nights also have diary efficiency recorded.
+The draft and bedtime counts agree on 986 covered nights and 5 uncovered nights. The correction removes 57 matches and adds 2. That changes 59 nights, even though the total falls by just 55.
+
+```python
+changed = roster.filter(before != after).with_columns(corrected.fill_null(0))
+display(changed.filter(examples, pl.col("date").is_in([date(2024, 1, 17), date(2024, 1, 18)])))
+missing = changed.filter(corrected == 0)
+assert missing["night_mean_sdnn"].null_count() == lost
+```
+
+Participant 0 loses January 18 because every usable reading that calendar day belongs to January 17. Participant 23 gains January 17 from the following morning. Zero segments leave the mean heart rate variability (`night_mean_sdnn`) missing.
+
+**Checkpoint.** Report 988 covered nights out of 1,050 to Noor. Keep all 62 unmatched diary nights for the final audit.

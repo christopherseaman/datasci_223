@@ -1,35 +1,40 @@
+---
+jupyter:
+  jupytext:
+    text_representation:
+      extension: .md
+      format_name: markdown
+      format_version: '1.3'
+  kernelspec:
+    display_name: Python 3
+    language: python
+    name: python3
+---
+
 # Demo 1. Audit the wearable feed behind the draft
 
 Noor's draft says 1,043 of 1,050 diary nights have usable sensor data. Before she clears the report, check what the wearable feed actually counts. Keep segments from January 15 onward with a missingness score of 0.35 or less. Inspect the first hours of January 15 before deciding how those segments link to the diary.
 
-Run this notebook from top to bottom in Colab or local Jupyter. It installs the demo dependencies. When the source files are absent, it fetches them and generates the synthetic wearable tables locally.
+Run the cells from the top. The setup downloads missing files and generates the synthetic tables in an empty folder. If Colab asks for a restart, restart and run from the top again.
 
 ```python
-%pip install -q "polars==1.35.2" "numpy>=1.26,<3" "PyYAML>=6,<7" "Faker>=20,<41"
+%pip install -q polars==2.2.0 numpy==2.6.0 PyYAML==6.0.5 Faker==40.83.0 matplotlib==3.11.2
 ```
 
 ```python
-from os import environ
 from pathlib import Path
 import subprocess
 import sys
 from urllib.request import urlopen
 
+import matplotlib.pyplot as plt
 import polars as pl
 
-upstream = "https://raw.githubusercontent.com/christopherseaman/datasci_223"
-published = f"{upstream}/main/02/demo"
-original_inputs = f"{upstream}/cb57dc999520373c63f206d9b80152dc0a69b8e8/02/demo"
-assets = {
-    "generate_demo_data.py": published,
-    "data_dictionary.yaml": original_inputs,
-}
-
-for filename, release in assets.items():
-    path = Path(filename)
-    if not path.exists():
-        with urlopen(f"{environ.get('DATASCI_223_DEMO_URL', release)}/{filename}", timeout=30) as response:
-            path.write_bytes(response.read())
+base = "https://raw.githubusercontent.com/christopherseaman/datasci_223/3fdf341a01f57ac5c91139e2d32773812dd00916/02/demo"
+for name in ["generate_demo_data.py", "data_dictionary.yaml"]:
+    if not Path(name).exists():
+        with urlopen(f"{base}/{name}", timeout=30) as response:
+            Path(name).write_bytes(response.read())
 
 sensor_files = Path("data/sensor_hrv")
 available = [
@@ -38,16 +43,13 @@ available = [
     Path("data/user_profile.parquet").is_file(),
 ]
 if any(available) and not all(available):
-    raise FileNotFoundError("The local wearable dataset is incomplete. Use a fresh notebook folder.")
+    raise FileNotFoundError("Incomplete wearable dataset. Use a fresh notebook folder.")
 if not any(available):
     subprocess.run(
         [sys.executable, "generate_demo_data.py", "--rows", "150000", "--output-dir", "data"],
         check=True,
     )
-
-Path("outputs").mkdir(exist_ok=True)
 ```
-
 
 ## Size the input before deciding how to read it
 
@@ -67,9 +69,11 @@ display(pl.DataFrame({
 }))
 ```
 
-The estimate depends on how representative the sampled rows are. It describes the decoded input alone. A join or a sort can require additional memory. The teaching feed fits in RAM. For a larger feed, keep the same lazy plan and inspect its projection and filter before choosing what to collect.
+The files occupy about 5.8 MiB. The sample suggests about 16 MiB for the full decoded table. That estimate assumes the first 10,000 rows are representative. A join or a sort can require additional memory.
 
 ## Scan and inspect
+
+Noor wants just the timestamp and heart rate for readings that pass both filters. Predict how many of the 14 columns Polars needs to read.
 
 ```python
 from datetime import datetime
@@ -93,22 +97,32 @@ first_morning = (
     .collect(engine="streaming")
     .item()
 )
-display(pl.DataFrame({
-    "stage": ["Full feed", "From January 15", "Pass quality check", "First morning only"],
-    "segments": [n_input, n_after_cutoff, n_selected, first_morning],
-}))
+stages = ["Full feed", "From January 15", "Pass quality check"]
+counts = [n_input, n_after_cutoff, n_selected]
+fig, ax = plt.subplots(figsize=(7, 2.4))
+bars = ax.barh(stages, counts, color=["#536578", "#226b97", "#087866"])
+ax.bar_label(bars, labels=[f"{n:,}" for n in counts], padding=4)
+ax.invert_yaxis()
+ax.set_xlabel("Sensor records remaining")
+ax.margins(x=0.2)
+plt.tight_layout()
+plt.show()
+print("Usable records before 07:00 on January 15:", first_morning)
+assert counts == [150_000, 89_983, 58_865] and first_morning == 137
 ```
 
-The sample has 150,000 segments. Of the 89,983 after the cutoff, 58,865 pass the quality check. The first morning contributes 137 usable segments. The diary uses the date when a participant went to bed. The 137 segments arrived after midnight, during nights that started on January 14.
+Of the 89,983 records from January 15 onward, 58,865 pass the quality check. The 137 early morning readings are part of that total. The diary uses the date when a participant went to bed, so those readings belong to January 14.
 
 Write the filtered segment extract without collecting all its rows into a DataFrame.
 
 ```python
+Path("outputs").mkdir(exist_ok=True)
 path = "outputs/selected_heart_rates.parquet"
 selected.sink_parquet(path)
 extract = pl.scan_parquet(path)
 assert extract.collect_schema().names() == ["ts_start", "heart_rate"]
 assert extract.select(pl.len()).collect(engine="streaming").item() == n_selected
+display(extract.head(5).collect())
 ```
 
-Checkpoint. Verify that the extract contains 58,865 segments and two columns. Mark the 137 early-morning segments as a reason to check the draft's date key before reporting night coverage.
+**Checkpoint.** The file contains 58,865 records and two columns. Can Noor use it to count nights for each participant? Identify the missing field and explain why the 137 early morning readings complicate the count.

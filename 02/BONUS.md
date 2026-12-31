@@ -1,8 +1,8 @@
 # Week 02 optional Polars material
 
-## What can a Parquet scan skip?
+## Skipping Parquet row groups
 
-Parquet stores each column separately within **row groups**. Which groups can the reader skip for a February report?
+Parquet stores each column separately within **row groups**. A February filter can rule out groups A and C from their date ranges.
 
 | Group | Earliest timestamp | Latest timestamp | Decision |
 | :--- | :--- | :--- | :--- |
@@ -12,7 +12,7 @@ Parquet stores each column separately within **row groups**. Which groups can th
 
 Group B’s range allows February readings without guaranteeing any. Sorting by timestamp before writing can narrow those ranges. Partitioning by year helps queries that select one year. Thousands of tiny partitions add overhead for listing files and inspecting metadata.
 
-### How does column layout help the CPU?
+### Column layout and the CPU
 
 ![The row layout interleaves fields. The column layout places four blue session IDs together.](media/simd.png)
 
@@ -20,7 +20,7 @@ With **SIMD** (single instruction, multiple data), a processor can compare sever
 
 ## SQL on the same lazy input
 
-Which columns does the scan need to return timestamps and heart rates for usable segments?
+The filter requires a quality score alongside the two output columns, timestamp and heart rate.
 
 ```python
 import polars as pl
@@ -40,9 +40,9 @@ print(query.explain())
 
 `SQLContext` registers the scan as the SQL table `sensor`. Both plans need three columns because the filter uses `missingness_score`.
 
-### SQL interview practice: which devices disappeared?
+### SQL interview practice: keeping devices with zero usable segments
 
-Return one row per assigned device, including devices with zero usable segments.
+The device roster defines the population. Each device gets one result row, including devices with zero usable segments.
 
 | Device | Incoming missingness scores | Expected usable segments |
 | :--- | :--- | ---: |
@@ -50,10 +50,10 @@ Return one row per assigned device, including devices with zero usable segments.
 | B | 0.80 | 0 |
 | C | No transmissions | 0 |
 
-Why would a `LEFT JOIN` followed by `WHERE missingness_score <= 0.35` lose both B and C?
+A `LEFT JOIN` followed by `WHERE missingness_score <= 0.35` loses both B and C.
 
 <details>
-<summary>Compare your answer with a solution using a common table expression</summary>
+<summary>Preserve the roster with a common table expression</summary>
 
 The filter rejects B’s score of 0.80. Device C gets a null score after the join. SQL keeps only rows where the comparison returns true.
 
@@ -79,13 +79,13 @@ print(report.collect())
 
 The [common table expression](https://docs.polars.io/user-guide/sql/cte/) gives each assigned device at most one count to match. The left join keeps all three assignments. `COALESCE` supplies zero where the count is missing.
 
-Would B and C need the same troubleshooting call? Count incoming segments before filtering to distinguish poor quality from silence.
+Count incoming segments before filtering to distinguish B's poor quality from C's silence.
 
 </details>
 
-## Why compare the denominator?
+## Choosing the denominator
 
-Of 100 shopping baskets, 90 contain coffee. Among 20 baskets containing tea, 15 also contain coffee. Does buying tea predict a greater chance of buying coffee?
+Of 100 shopping baskets, 90 contain coffee. Among 20 baskets containing tea, 15 also contain coffee.
 
 | Population | Coffee | All baskets | Share |
 | --- | ---: | ---: | ---: |
@@ -102,24 +102,22 @@ The 75% sounds impressive until you see the overall rate. In a diagnosis report,
 
 Compare identical inputs, filters and output columns in separate processes. Check that both runs return the same keys and values. Record whether the operating system has already cached the input.
 
-| Question | Measurement |
+| Quantity | Measurement |
 | :--- | :--- |
-| How long did the query take? | Elapsed time through collection or writing |
-| How much memory did the process need? | Peak resident memory during the run |
-| How large is the collected table? | `result.estimated_size("mb")` |
+| Query duration | Elapsed time through collection or writing |
+| Process memory use | Peak resident memory during the run |
+| Collected table size | `result.estimated_size("mb")` |
 
 A global sort may need considerable memory even when the final table has only ten rows.
 
 ## Run the batch command locally
 
-Run these Bash commands in a fresh copy of `02/demo` with empty `data` and `outputs` folders. PowerShell users can activate the environment with `.\.venv\Scripts\Activate.ps1`.
+Run these commands in a fresh copy of `02/demo`. The project pins Python 3.13 and Polars 2.2.0.
 
 ```bash
-uv venv --python 3.13 --seed
-source .venv/bin/activate
-uv pip install -r requirements.txt
-python generate_demo_data.py --rows 150000 --output-dir data
-python 03a_batch_report.py --config 03a_config.yaml
+uv sync --frozen
+uv run python generate_demo_data.py --rows 150000 --output-dir data
+uv run python 03a_batch_report.py --config 03a_config.yaml
 ```
 
 Generate synthetic inputs once before running the report. The report resolves YAML paths from the working directory. Expect twelve groups in both `outputs/sleep_hrv_report.parquet` and `outputs/sleep_hrv_report.csv`.

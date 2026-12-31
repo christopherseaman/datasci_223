@@ -2,7 +2,7 @@
 
 ## Why Memory Limits Sneak Up On Us
 
-“The two requests use exactly the same readings. Which one could you email as a table in the message itself?”
+“Two clinics, twelve months. I can fit the monthly summary in an email. What changes if someone asks for every reading behind it?”
 
 ## Polars Essentials
 
@@ -10,11 +10,13 @@
 
 ## LIVE DEMO!
 
-“The file is 5.66 MiB. How much space does the same data need after Python decodes it?”
+“The file is about 5.8 MiB. How much space does the same data need after Python decodes it?”
 
 “The score is absent from the two output columns. Where does the plan still need it?”
 
 “Suppose the extract no longer fits in RAM. Which line can still write it to disk?”
+
+“The extract has a timestamp and heart rate. Without the device ID, how would you tell two participants apart?”
 
 ## Counting, Grouping and Joining at Scale
 
@@ -38,6 +40,8 @@
 
 “The left join keeps 62 nights with no usable segments. What would an inner join tell Noor about those nights?”
 
+“Coverage fell by 55. Who spotted the two nights that gained coverage? There are 59 changed nights in all.”
+
 ## Building a Polars Pipeline
 
 ### Monthly facility summary
@@ -50,4 +54,4 @@
 
 ## LIVE DEMO!!!
 
-“Ask the sensor team to investigate first. The report shows 62 nights without usable segments and 46 without diary efficiency.”
+“The feed stops before the final night ends. Leaving it out changes 62 versus 46 to 59 versus 44. The sensor team still gets the first call.”

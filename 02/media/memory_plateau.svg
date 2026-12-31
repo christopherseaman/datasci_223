@@ -6,6 +6,7 @@
     .line-stream { stroke: #4f9a57; stroke-width: 4; fill: none; }
     .ram { stroke: #2f2f2f; stroke-width: 2; stroke-dasharray: 6 6; }
   </style>
+  <rect width="900" height="360" fill="#f6f9fa"/>
 
   <line class="axis" x1="80" y1="40" x2="80" y2="300" />
   <line class="axis" x1="80" y1="300" x2="820" y2="300" />
