@@ -123,7 +123,7 @@ Lectures include 3 hands-on demos at ~1/3, ~2/3, and end of 90-minute session. D
 
 **Markdown → Jupyter conversion:**
 
-- Default to runnable Colab notebooks for notebook-suitable demos. Each notebook installs its dependencies and obtains the inputs it needs in a fresh runtime. Give local run instructions for the same notebook and use terminal or IDE walkthroughs when those tools are the subject.
+- Follow DataSci 217’s notebook examples in `../datasci_217` for best effort Colab compatibility. Each notebook installs its dependencies and obtains the inputs it needs in a fresh runtime. Give local run instructions for the same notebook and use terminal or IDE walkthroughs when those tools are the subject.
 - Write notebook demos as `.md` files (easier to review, git-friendly)
 - Convert with `jupytext --to notebook demo/*.md` before class
 - Use jupytext percent format (`#%%`) or markdown format for cells
@@ -169,7 +169,8 @@ For a curriculum revision, read the precursor's delivered material and the neigh
 **Minimum validation for a demo change:**
 
 - If a demo includes a `.py` script: run it.
-- If a demo includes a `.md` notebook source: convert (if needed) and execute the `.ipynb` via `jupyter nbconvert --execute`.
+- Convert notebook sources as needed and execute each `.ipynb` locally with `jupyter nbconvert --execute`.
+- Colab verification is always out of scope. Do not list it as an outstanding check.
 
 ### Assignment alignment and completability
 
