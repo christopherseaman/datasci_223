@@ -20,7 +20,7 @@ The recommendations refer to the [lecture sources at dc54a61](https://github.com
 | <span id="lecture-08"></span>[08 · LLM applications](08.md)<br>[Materials](08.md#materials) · [Comics](08.md#comic-previews) | literature search and the agent loop | Let the model choose the next action within a fixed budget. Trace a missing paper from search to citation. | 757 | 4,173 |
 | <span id="lecture-09"></span>[09 · Vision](09.md)<br>[Materials](09.md#materials) · [Comics](09.md#comic-previews) | transfer learning, boxes and masks | Show how a correct shape can hide scrambled colors. Compare frozen and adapted models on the same patients. | 828 | 5,161 |
 | <span id="lecture-10"></span>[10 · Experiments](10.md)<br>[Materials](10.md#materials) · [Comics](10.md#comic-previews) | the guest lecture and launch decision | Reassign the five aspirin cases. Why do three of ten random assignments reverse the effect? | 404 | 2,262 |
-| <span id="lecture-11"></span>[11 · Visualization](11.md)<br>[Materials](11.md#materials) · [Comics](11.md#comic-previews) | the clinic audit | [Compare three directions](11.md#three-directions-for-lecture-11) for showing ranks, comparing the same week or exploring missing outcomes. | 135 | 1,593 |
+| <span id="lecture-11"></span>[11 · Visualization](11.md)<br>[Materials](11.md#materials) · [Comics](11.md#comic-previews) | the audit if the focus is reporting | [Compare three full lectures](11.md#three-directions-for-lecture-11). Spatial analysis adds a new application. The alternatives explore high dimensional data or build a reporting application. | 135 | 1,593 |
 
 `wc */lecture_*.md` counts **8,180 lines and 44,930 words** across the 11 Markdown files. That includes headings, table cells, Markdown syntax, image descriptions, code and output. Lecture 10 also has a separate [guest slide deck](../../10/media/ab_testing_lecture.pdf).
 
@@ -45,7 +45,7 @@ For the optional local workflow, supply `.python-version` containing `3.13`, a `
 
 Six lectures contain 15 direct `pip install` examples. Replace the repeated setup in [01](01.md#which-python-ran-the-code), then distinguish required packages from optional tools in [03](03.md#python-and-pandas), [04](04.md#python-and-pandas), [05](05.md#project-packages), [07](07.md#project-packages) and [08](08.md#project-packages).
 
-[Lecture 02](02.md#python-and-pandas) can compare memory use for two ways of storing the same text. [Lecture 11](11.md#python-and-pandas) needs distinct marks for zero misses and missing observations.
+[Lecture 02](02.md#python-and-pandas) can compare memory use for two ways of storing the same text. If the [clinic audit](11.md#python-and-pandas) stays, distinguish zero misses from missing observations.
 
 <span id="which-changes-matter-most"></span>
 
@@ -53,7 +53,7 @@ Six lectures contain 15 direct `pip install` examples. Replace the repeated setu
 
 * **Where could a worked example teach the wrong lesson?** The join in [02](02.md) can assign measurements to the wrong facility. Text cleaning in [04](04.md) can erase “denies.” The attention weights in [07](07.md) disagree with the printed scores.
 * **What should stay fixed when comparing methods?** Try the same patients in [03](03.md), review capacity in [05](05.md), search limit in [08](08.md) and evaluation images in [09](09.md).
-* **Which decisions need an explicit rule?** In [10](10.md), when does the 48 hour window for an upgrade begin? In [11](11.md), which clinic gets the one available audit when two cross the threshold?
+* **Where would a different assumption change the decision?** In [10](10.md), when does the 48 hour window for an upgrade begin? In [the proposed mapping lecture](11.md#geospatial-analysis-and-mapping), changing the travel radius changes which library pair covers the most residents.
 
 <span id="what-students-can-carry-forward"></span>
 
@@ -64,7 +64,7 @@ Use familiar skills directly. A reminder belongs where a new application changes
 * [Column checks](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/05/README.md?plain=1#L985) can succeed even when [two headers become identical](01.md#why-the-age-check-fails). A regression test should catch the fault where it first appears.
 * [Grouped counts](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/08/README.md?plain=1#L182) take on a new meaning [after a left join](03.md#count-what-survived-a-join). A patient can contribute one row, zero tests and zero results.
 * [Model comparison](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/10/README.md?plain=1#L685) becomes a decision about [scarce review slots](05.md#when-equal-auc-hides-a-different-choice). Apply the same constraint when [several images belong to one patient](09.md#separate-three-kinds-of-evaluation).
-* [Linked highlighting](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/08/README.md?plain=1#L139) lets students find existing observations. A [scenario slider](11.md#let-readers-vary-an-assumption) lets a reader explore a quantity that was never measured.
+* [217’s map critique](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/07/README.md?plain=1#L827) asks when a map simply shows where people live. [Spatial analysis in 11](11.md#geospatial-analysis-and-mapping) would use that population distribution to compare potential outreach sites. [The dashboard alternative](11.md#building-a-reporting-application) extends [linked highlighting](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/08/README.md?plain=1#L139) to a report with several calculations driven by one set of choices.
 
 ### Why keep lectures 07 through 09 in this order?
 
@@ -91,7 +91,7 @@ Start with one change per lecture. Each link jumps to the suggested example and 
 | [08 · LLM applications](08.md#who-decides-what-to-read) | The inbox diagram | Three applications can draft the same reply. Only one chooses what to look up next. |
 | [09 · Vision](09.md#a-fair-reading-of-a-surprising-result) | UniBench’s digit comparison | A small trained classifier beats much larger models on one task. Who got labeled examples? |
 | [10 · Experiments](10.md#follow-three-records-through-the-experiment) | The measurement flowchart | A duplicate, a mixed exposure and an unfinished observation need three different responses. |
-| [11 · Visualization](11.md#let-readers-predict-the-result-of-a-click) | BeerViz’s usability findings | Readers expect “filter” to remove items. Change the label to name the panel it controls. |
+| [11 · Visualization](11.md#three-directions-for-lecture-11) | DataSF for mapping, DataSci 224’s PCA example for projection, or BeerViz for reporting | The material depends on which application anchors the lecture. |
 
 ## Comic candidates
 
@@ -109,7 +109,7 @@ Keep the **15 shared strips** in DataSci 217. The lecture pages account for all 
 | [08](08.md) | [New Robot](08.md#new-robot) · Agentic LLMs | [AI-Box Experiment](08.md#alternative--ai-box-experiment) · Human-in-the-loop |
 | [09](09.md) | [Satellite Imagery](09.md#satellite-imagery) · Digital image representation |  |
 | [10](10.md) | [Clinical Trials](10.md#clinical-trials) · Convince people |  |
-| [11](11.md) | [Error Bars](11.md#error-bars) · Wilson intervals |  |
+| [11](11.md) | [Error Bars](11.md#error-bars) · If the clinic audit retains Wilson intervals |  |
 
 All 17 candidates are distinct. The [xkcd index](https://xkcd.com/json.html) includes titles and captions through [3343](https://xkcd.com/3343/). The comparison covers 73 comic placements in DataSci 217 and 53 in 223, including renamed files. *Planet Database* and *Machine Learning Captcha* already have unused copies in the course media.
 
