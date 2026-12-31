@@ -347,10 +347,10 @@ A missing column can stop the report. A duplicated patient can leave you with a 
 #### Code Snippet: Check required columns
 
 ```python
-def assert_expected_columns(df, expected):
+def assert_expected_columns(df, expected, source: Path):
     missing = [c for c in expected if c not in df]
     if missing:
-        raise ValueError(f"Missing columns: {missing}")
+        raise ValueError(f"{source.name}: Missing columns: {missing}")
 ```
 
 ### DRY + KISS (and pure functions)
@@ -365,14 +365,17 @@ When you copy/paste the same logic, one bug fix becomes N bug fixes.
 | KISS          | Keep it simple (small functions, clear names)         | Easier to read, debug, and refactor       |
 | Pure function | Same inputs give the same result without side effects | Easy to test independently |
 
-#### Code Snippet: A tiny “pure helper” function
+#### Code Snippet: Pure function or side effect?
 
 ```python
 def normalize_column_name(name: str) -> str:
     return name.strip().lower().replace(" ", "_")
+
+def normalize_in_place(df):
+    df.columns = df.columns.map(normalize_column_name)
 ```
 
-`normalize_column_name(" Patient ID ")` returns `"patient_id"`. Assigning the cleaned names to `df.columns` changes the table for every caller. Test both behaviors.
+`normalize_column_name(" Patient ID ")` returns `"patient_id"`. The impure `normalize_in_place(df)` returns `None` and changes the caller's table.
 
 ### Raising exceptions
 
@@ -444,7 +447,7 @@ Use `print()` for a quick look. Logs record which stages finished and where a ba
 | DEBUG | Diagnose an intermediate value | `DEBUG:age dtype is string` |
 | INFO | Record progress | `INFO:Loaded 1284 rows` |
 | WARNING | Explain a fallback | `WARNING:No labels.csv. Using column names.` |
-| ERROR | Explain why a stage failed | `ERROR:Missing columns: ['age']` |
+| ERROR | Explain why a stage failed | `ERROR:patient_intake.csv: Missing columns: ['age']` |
 
 #### Code Snippet: Configure logging at script startup
 
@@ -466,7 +469,7 @@ Inside `except`, `logging.exception()` records the traceback. Check paths and me
 
 | Bad | Better | Why |
 | --- | --- | --- |
-| `raise ValueError("error")` | `raise ValueError(f"Missing columns: {missing}")` | Names the missing fields |
+| `raise ValueError("error")` | `raise ValueError(f"{source.name}: Missing columns: {missing}")` | Names the file and fields |
 | `assert len(df) > 0` | `if len(df) == 0: raise ValueError("Empty input file")` | Explain why processing must stop |
 | Silent `pass` | Raise or log the issue | Prevents hours of debugging downstream |
 
@@ -475,8 +478,8 @@ Inside `except`, `logging.exception()` records the traceback. Check paths and me
 A guard clause checks an assumption before use. This batch requires records and assumes numeric ages.
 
 ```python
-def process_patients(df):
-    assert_expected_columns(df, ["patient_id", "age"])
+def process_patients(df, source):
+    assert_expected_columns(df, ["patient_id", "age"], source)
     if df.empty:
         raise ValueError("Intake batch has no records to process")
     if (df["age"] < 0).any():
@@ -536,8 +539,8 @@ def test_normalize_column_name():
 
 def test_missing_age():
     df = pd.DataFrame(columns=["patient_id"])
-    with pytest.raises(ValueError, match="Missing columns.*age"):
-        assert_expected_columns(df, ["patient_id", "age"])
+    with pytest.raises(ValueError, match=r"batch\.csv: Missing columns.*age"):
+        assert_expected_columns(df, ["patient_id", "age"], Path("batch.csv"))
 ```
 
 `uv run pytest` finds `test_*` functions in `test_*.py` or `*_test.py` files. [`pytest.raises`](https://docs.pytest.org/en/stable/how-to/assert.html) checks the exception type. `match` checks the message.
@@ -593,18 +596,18 @@ The same code passes or fails by chance. A useful regression test reproduces the
 
 #### The intake that passes the check
 
-The file passes the column check. Why does the age comparison crash? Try one synthetic row.
+Why does the age comparison crash after validation succeeds?
 
-| Original headers | After cleaning | `process_patients(df)` |
+| Original headers | After cleaning | `process_patients(df, source)` |
 | --- | --- | --- |
 | `patient_id, Age` | `patient_id, age` | Success |
-| `patient_id` | `patient_id` | `ValueError: Missing columns: ['age']` |
+| `patient_id` | `patient_id` | `ValueError: patient_intake.csv: Missing columns: ['age']` |
 | `patient_id, Age, age` | `patient_id, age, age` | Both required fields exist. The age comparison crashes. |
 
 ```python
 df = pd.DataFrame([[1, 41, 42]], columns=["patient_id", "Age", "age"])
-df.columns = df.columns.map(normalize_column_name)
-process_patients(df)
+normalize_in_place(df)
+process_patients(df, source)
 ```
 
 ```text
@@ -618,14 +621,14 @@ The traceback points to the comparison. Which line first made the table ambiguou
 
 Yesterday you renamed one column. Today you get to find out which one.
 
-### Debugging toolkit overview
+### Reference Card: Where to start debugging
 
-| Tool | Use case |
-| --- | --- |
-| `print(f"{var=}")` | Check one value |
-| Logging | Compare several runs |
-| VS Code debugger | Pause, inspect variables and step through calls |
-| `breakpoint()` | Enter the [terminal debugger](BONUS.md) at a particular line |
+| Symptom | First check | What to look for |
+| --- | --- | --- |
+| Only the notebook fails | Compare `sys.executable` and `Path.cwd()`, then restart | Different interpreter, folder or leftover state |
+| Same field keeps failing | Check the schema at import | Filename and missing field |
+| Schema passes, comparison crashes | Watch `df.columns.is_unique` while renaming | `True` becomes `False` |
+| An old bug returns | Run its regression test | The failing assertion |
 
 ### Print debugging: start here
 
@@ -682,13 +685,13 @@ Right-click the gutter to add a condition or logpoint. For a problem affecting e
 
 ```python
 try:
-    process_patients(df)
+    process_patients(df, source)
 except ValueError:
     breakpoint()
     raise
 ```
 
-The final `raise` preserves the original exception when you continue. Without it, the handler silently consumes the failure.
+`breakpoint()` opens the [terminal debugger](BONUS.md). The final `raise` preserves the original exception when you continue.
 
 ### Runtime variable inspection in VS Code
 
@@ -703,7 +706,7 @@ The final `raise` preserves the original exception when you continue. Without it
 | Debug Console | Evaluate an expression such as `df.dtypes` while paused |
 | Call Stack | Select a caller to see what it passed into the current function |
 
-Pause at the intake's renaming line. Compare Watch before and after **Step Over**.
+Pause at `normalize_in_place(df)`. Compare Watch before and after **Step Over**.
 
 | Watch expression | Before | After |
 | --- | --- | --- |
@@ -716,14 +719,14 @@ With [duplicate labels](https://pandas.pydata.org/docs/user_guide/duplicates.htm
 
 #### Another suspect: a missing field
 
-Compare two weather responses in Variables, adapted from Aliona Matveeva's [A Guide to Debugging Python Code](https://medium.com/@yellalena/a-guide-to-debugging-python-code-and-why-you-should-learn-it-ae30d20419b7).
+Compare both objects in Variables. [Aliona Matveeva's model](https://medium.com/@yellalena/a-guide-to-debugging-python-code-and-why-you-should-learn-it-ae30d20419b7) ignores unfamiliar keys and defaults missing fields to `None`.
 
-| Expected key | New York | Marrakech |
+| City | API response | Model output |
 | --- | --- | --- |
-| `city_id` | `id` | `id` |
-| `weather` | `weather_type` | Absent |
+| New York | `{"id": 42, "temperature": 25.6, "weather_type": "sunny"}` | `city_id=None temperature=25.6 weather=None` |
+| Marrakech | `{"id": 12, "temperature": 30}` | `city_id=None temperature=30.0 weather=None` |
 
-Renaming recovers both IDs and New York's weather. Making `weather` optional alone would discard New York's observation. How should the program handle Marrakech?
+Map `id` to `city_id` and `weather_type` to `weather`. Which `None` survives?
 
 ### Debugging Notebooks in VS Code
 
