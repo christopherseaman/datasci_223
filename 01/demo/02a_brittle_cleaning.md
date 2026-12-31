@@ -13,20 +13,23 @@ jupyter:
 
 # Demo 2a. Inspect what the unchecked report accepts
 
-Maya needs to decide which batches can feed the follow-up report. Run all cells. Which file stops at the BMI calculation, and which file yields a result you would send back to the source team?
+Maya received three synthetic batches. Which one crashes, and which one quietly sends nonsense to the report? Run the cells in order.
 
 ---
 
 ## Standalone setup
 
 ```python
-%pip install -q pandas
+%pip install -q --no-warn-conflicts pandas==3.0.5
+```
+
+```python
 from pathlib import Path
 from urllib.request import urlretrieve
 
 DATA_DIR = Path("data")
 DATA_DIR.mkdir(exist_ok=True)
-base = "https://raw.githubusercontent.com/christopherseaman/datasci_223/main/01/demo/data"
+base = "https://raw.githubusercontent.com/christopherseaman/datasci_223/631da2ac2d5a1ee8faa68983866bdb35a9f67620/01/demo/data"
 for name in ("patient_intake.csv", "patient_intake_missing_height.csv", "patient_intake_bad_values.csv"):
     if not (DATA_DIR / name).exists():
         urlretrieve(f"{base}/{name}", DATA_DIR / name)
@@ -37,7 +40,7 @@ for name in ("patient_intake.csv", "patient_intake_missing_height.csv", "patient
 ```python
 import pandas as pd
 
-# Hardcoded path - breaks if file moves or doesn't exist
+# This report always reads the same path, even if the settings change.
 df = pd.read_csv("data/patient_intake.csv")
 
 # No validation - assumes columns exist
@@ -63,7 +66,7 @@ df[["patient_id", "weight_kg", "height_cm", "bmi"]].head()
 ## Categorize BMI
 
 ```python
-# No handling for missing values
+# These example categories include their lower boundary.
 df["bmi_category"] = pd.cut(
     df["bmi"],
     bins=[0, 18.5, 25, 30, float("inf")],
@@ -79,11 +82,9 @@ df[["patient_id", "bmi", "bmi_category"]].head(10)
 ## Filter and summarize
 
 ```python
-# Silent failure if filtering removes all rows
 high_bmi = df[df["bmi"] > 30]
 print(f"Patients with BMI > 30: {len(high_bmi)}")
 
-# No logging - can't trace what happened during analysis
 summary = df.groupby("bmi_category", observed=False)["patient_id"].count()
 print("\nBMI category distribution:")
 print(summary)
@@ -93,7 +94,7 @@ print(summary)
 
 ## Observe two failures with the supplied files
 
-The missing-height batch raises a `KeyError` at the point where the calculation tries to use the field. The impossible measurements instead produce a numeric result that looks like a successful calculation.
+The first calculation should raise `KeyError`. The cell catches that specific failure so you can compare it with the second batch.
 
 ```python
 missing_height = pd.read_csv(DATA_DIR / "patient_intake_missing_height.csv")
@@ -108,7 +109,7 @@ else:
 
 bad_values = pd.read_csv(DATA_DIR / "patient_intake_bad_values.csv")
 bad_values["bmi"] = bad_values["weight_kg"] / (bad_values["height_cm"] / 100) ** 2
-display(bad_values[["weight_kg", "height_cm", "bmi"]].head(5).round(1))
+display(bad_values[["weight_kg", "height_cm", "age", "bmi"]].head(5).round(1))
 ```
 
 Checkpoint. The clean batch calculates BMI for 50 rows, and 14 are strictly above 30. A 500 kg entry in the bad-value batch produces a BMI of 159.6. In the checked report, watch where each bad batch stops before calculation.

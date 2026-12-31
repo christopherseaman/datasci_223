@@ -10,7 +10,7 @@
 
 “What would you tell the source team about the batch? Give them the field that failed and how many rows the check found.”
 
-“P001's rounded BMI is 29.2. If Maya sets the cutoff to 29.2, does P001 enter the count? Check the new total before putting the cutoff back.”
+“P001's rounded BMI is 29.2. If Maya sets the cutoff to 29.2, does P001 enter the count? Compare the two totals. Does the category change?”
 
 “Maya can share the cutoff with another analyst. If a script uses a token to retrieve the file, how can we share the run instructions with the token left out?”
 

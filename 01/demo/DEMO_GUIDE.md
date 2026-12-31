@@ -1,29 +1,35 @@
 # Week 01 demo guide
 
-## Demo 1. Reproduce the intake
+Maya's clinic needs a follow-up list it can reproduce. Start each notebook at the top in Colab or use the [local VS Code setup](01_setup_resources.md). If Colab requests a restart after installing packages, restart and run from the top. The notebooks download missing synthetic inputs automatically.
 
-Follow the [environment guide](01_setup_resources.md). Restart the notebook kernel and reproduce the 50-row intake snapshot. Compare the file path, measurement types, and first two rows.
+## Demo 1. Why did the count change?
 
-## Demo 2. Decide which batches to release
+[Reproduce the intake in Colab](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/01/demo/01a_reproduce_intake.ipynb)
 
-Open the [unchecked notebook](02a_brittle_cleaning.ipynb) and the [checked notebook](02b_hardened_cleaning.ipynb) in VS Code or Jupyter. Start at the first cell of each notebook. Each downloads missing synthetic inputs. The checked notebook downloads its YAML settings when needed.
+Record the file path, configuration, dimensions and measurement types. Compare ages strictly above 65 and 64. The same 50 rows give ten and eleven names respectively. Which record explains the change? Restart and reproduce both counts before moving on.
 
-1. In the unchecked notebook, inspect the clean input and its BMI column. The missing-height input produces a `KeyError`. The 500 kg entry produces a BMI of 159.6.
-2. In the checked notebook, watch a schema `ValueError` stop the missing-height input and a bounds `ValueError` stop the invalid measurements. The notebook catches both expected failures so it can report the decisions.
-3. Use the final table to tell Maya which batch can feed her report. For the bad-values batch, report two invalid weights and 10 held rows.
-4. Set `bmi_thresholds.overweight` in `02_config.yaml` to `29.2`. Restart and run the checked notebook. The log counts 16 rows strictly above 29.2. P001 sits on the cutoff and stays out. Restore the original cutoff of 30 and rerun for the original count of 14. The accepted batch still contains 50 rows.
+## Demo 2. Which batches can feed the report?
 
-### Keep a local credential out of the report
+[Unchecked intake in Colab](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/01/demo/02a_brittle_cleaning.ipynb) · [Checked intake in Colab](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/01/demo/02b_hardened_cleaning.ipynb)
 
-From `01/demo`, run `git check-ignore .env`. It should print `.env`. Use a local `.env` file with the line `INTAKE_API_TOKEN=example-only`. Keep any existing entries and use only the placeholder for the exercise.
+1. In the unchecked report, identify the file that raises a `KeyError` and the one that quietly produces a BMI of 159.6.
+2. In the checked report, test reversed limits and see what happens when two headers clean up to the same name. Compare the batch decisions with the bar chart. Explain why two invalid weights put ten rows on hold.
+3. Read `batch_audit.csv` and `cutoff_summary.csv`. Both counts use the same 50 released rows. Fourteen rounded BMIs exceed 30 and sixteen exceed 29.2. P001 equals 29.2. The category labels stay fixed when the reporting cutoff moves.
+
+### Optional local check for a credential
+
+In `01/demo`, run `git check-ignore .env`. Confirm it prints `.env` before adding `INTAKE_API_TOKEN=example-only` to a local `.env` file. Preserve any existing entries. Use only the placeholder here.
 
 ```bash
-python -m pip install python-dotenv
-python -c 'import os; from dotenv import load_dotenv; load_dotenv(".env"); print(bool(os.getenv("INTAKE_API_TOKEN")))'
+uv run python -c 'import os; from dotenv import load_dotenv; load_dotenv(".env"); print(bool(os.getenv("INTAKE_API_TOKEN")))'
 ```
 
-The command prints `True` when the token is available without showing its value. The report's BMI settings still come from `02_config.yaml`.
+The command prints `True` when the token is available without displaying its value.
 
-## Demo 3. Verify the repaired follow-up list
+## Demo 3. Would the same people get a call?
 
-Follow the [debugging walkthrough](vscode_debug_walkthrough.md). Identify why the comparison stops on the accepted intake. Check that the fixed notebook saves 10 unique IDs. The BMI scripts show the same inspect, repair, and verify cycle for a calculation that returns a wrong number before it raises an error.
+[VS Code walkthrough](vscode_debug_walkthrough.md) · [Broken report in Colab](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/01/demo/03b_buggy_analysis.ipynb) · [Repaired report in Colab](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/01/demo/03c_fixed_analysis.ipynb)
+
+The broken report stops at a `TypeError` by design. Inspect the age and cutoff types. In the repair, test the boundary and malformed text, then compare `age_follow_up.csv` with `03_friday.csv`. Both files have ten unique IDs. Verify each row of `age_corrections.csv` against the intake.
+
+The optional BMI scripts give another chance to catch a wrong answer that appears before a crash.

@@ -1,25 +1,18 @@
-# Demo 1. Verify the intake notebook environment
+# Demo 1. Reproduce the intake
 
-Use [the intake smoke test in Colab](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/main/01/demo/01a_reproduce_intake.ipynb) or [open the same notebook locally](01a_reproduce_intake.ipynb). The synthetic intake has 50 rows and seven columns.
+[Open in Colab](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/01/demo/01a_reproduce_intake.ipynb) or use [the local notebook](01a_reproduce_intake.ipynb). Each notebook downloads missing synthetic inputs. Keep real patient data and credentials out of these examples.
 
-## Open a local kernel
+## Local VS Code setup
 
-Use Python 3.12. In a terminal at the root of the course repository, run:
+Open `01/demo` as the workspace. From its terminal, run these commands.
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install -r 01/assignment/requirements.txt
-python --version
-git status --short
+uv sync --frozen
+uv run python3 -c "import sys, pandas as pd; print(sys.executable, sys.version.split()[0], pd.__version__)"
 ```
 
-On Windows PowerShell, activate with `.venv\Scripts\Activate.ps1`. Open the course folder in VS Code with the Python and Jupyter extensions. Choose the new environment in **Python: Select Interpreter**, then use **Select Kernel** in the notebook toolbar to choose `.venv` again. To use Jupyter in a browser, run `cd 01/demo` then `jupyter notebook` from the activated environment.
+Expect the local `.venv`, Python 3.13 and pandas 3.0.5. Choose that environment in **Python: Select Interpreter** and separately in **Select Kernel**. Colab provides its own Python runtime.
 
-## Repeat the data load
+## Check the rerun
 
-1. Run both cells in `01a_reproduce_intake.ipynb`. The first cell downloads the fixture only if it is missing.
-2. Write down the resolved file path, the shape `(50, 7)`, and the dtypes for age, height and weight.
-3. Restart the kernel and run both cells again. If anything differs, check the kernel and working directory before changing the code.
-
-Checkpoint. Both runs identify the same input and report the same shape, types, and first two rows. Use this baseline when you test the malformed batches in Demo 2.
+Save the printed file path, age cutoff, table shape and counts. Restart the kernel and run every cell in order. Expect 50 rows, seven columns and ten people older than 65. If the count changes, compare the YAML settings and resolved path before reinstalling packages.
