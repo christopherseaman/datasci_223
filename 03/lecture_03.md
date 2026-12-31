@@ -2,7 +2,7 @@
 
 ## Links & Self-Guided Review
 
-- [Analytics Technical Interview](https://christopherseaman.github.io/datasci_223/03/interview/) · SQL screening questions and worked answers
+- [Analytics Technical Interview](https://app.notion.com/p/sqrlly/Analytics-Technical-Interview-9db281f9f10e49f298f6c6730b1a5cb2) · [Worked answers in DuckDB](https://christopherseaman.github.io/datasci_223/03/interview/)
 - [Fivetran interview take-home](https://github.com/christopherseaman/five_twelve) · lead scoring project
 - [BONUS: SQL administration and dialect details](BONUS.md)
 
