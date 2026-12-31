@@ -24,6 +24,7 @@
 ## Ripped from the Headlines
 
 - [Anthropic forbids Claude from being used to conjure hostile math](https://www.theregister.com/ai-and-ml/2026/12/08/anthropic-forbids-claude-from-being-used-to-conjure-hostile-math/5315434)
+- [Working with clay](https://brittany-ellich.offprint.app/a/3mypjxxufes23-working-with-clay)
 
 ![Emilia compares the cost of maintaining “free” code to caring for a free puppy.](media/free_as_in_a_puppy.png)
 
