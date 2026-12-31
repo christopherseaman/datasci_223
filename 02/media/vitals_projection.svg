@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 334" width="860" height="334" role="img" aria-labelledby="title desc">
+  <title id="title">Why read five columns to return four?</title>
+  <desc id="desc">Polars reads five of the six available columns. It uses facility and timestamp for filtering, drops facility and never reads the note column.</desc>
+  <rect width="860" height="334" fill="#f6f9fa"/>
+  <g font-family="DejaVu Sans, sans-serif" font-size="18" fill="#132e42">
+    <g font-size="19" font-weight="bold">
+      <text x="28" y="37">6 columns on disk</text>
+      <text x="320" y="37">5 in the scan</text>
+      <text x="620" y="37">4 in the extract</text>
+    </g>
+    <g fill="#dfefec" stroke="#83bdb4">
+      <rect x="28" y="56" width="211" height="166" rx="6"/>
+      <rect x="620" y="56" width="211" height="166" rx="6"/>
+    </g>
+    <rect x="28" y="230" width="211" height="39" rx="6" fill="#ffe1aa" stroke="#dba255"/>
+    <rect x="28" y="277" width="211" height="39" rx="6" fill="#e0e7eb"/>
+    <g font-family="DejaVu Sans Mono, monospace" font-size="18">
+      <text x="46" y="83">patient_id</text>
+      <text x="46" y="124">timestamp</text>
+      <text x="46" y="165">heart_rate</text>
+      <text x="46" y="206">bmi</text>
+      <text x="46" y="256">facility</text>
+      <text x="46" y="303">note</text>
+      <text x="638" y="83">patient_id</text>
+      <text x="638" y="124">timestamp</text>
+      <text x="638" y="165">heart_rate</text>
+      <text x="638" y="206">bmi</text>
+    </g>
+    <g stroke="#126861" stroke-width="2.4" fill="none">
+      <path d="M239 77H305M538 77H606m-9-7 9 7-9 7"/>
+      <path d="M239 118H305M538 118H606m-9-7 9 7-9 7"/>
+      <path d="M239 159H305M538 159H606m-9-7 9 7-9 7"/>
+      <path d="M239 200H305M538 200H606m-9-7 9 7-9 7"/>
+      <path d="M239 250H305" stroke="#9b5406"/>
+    </g>
+    <text x="320" y="83">Return ID</text>
+    <text x="320" y="124">Filter year and return</text>
+    <text x="320" y="165">Return heart rate</text>
+    <text x="320" y="206">Return BMI</text>
+    <text x="320" y="256" fill="#824405" font-weight="bold">Filter sites only</text>
+    <text x="320" y="303" fill="#546676">Skip this column</text>
+  </g>
+</svg>

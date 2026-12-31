@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 284" width="860" height="284" role="img" aria-labelledby="title desc">
+  <title id="title">Two requests from one source</title>
+  <desc id="desc">One million readings enter. Filters select 221,341 readings. One output preserves those readings, the other summarizes them into 24 groups. The group counts must sum to the extract count.</desc>
+  <rect width="860" height="284" fill="#f6f9fa"/>
+  <g font-family="DejaVu Sans, sans-serif" font-size="17" text-anchor="middle" fill="#132e42">
+    <g stroke="#6c8da4" fill="#e4edf6">
+      <rect x="22" y="75" width="196" height="108" rx="8"/>
+      <rect x="266" y="75" width="242" height="108" rx="8"/>
+    </g>
+    <g fill="#dfefec" stroke="#83bdb4">
+      <rect x="580" y="20" width="258" height="94" rx="8"/>
+      <rect x="580" y="144" width="258" height="94" rx="8"/>
+    </g>
+    <g fill="none" stroke="#406077" stroke-width="2.6" stroke-linejoin="round">
+      <path d="M218 129H263m-11-7 11 7-11 7"/>
+      <path d="M508 129H544V67H577m-11-7 11 7-11 7"/>
+      <path d="M544 129V191H577m-11-7 11 7-11 7"/>
+    </g>
+    <g font-size="18" font-weight="bold">
+      <text x="120" y="107">Raw vitals</text>
+      <text x="387" y="107">Validated readings</text>
+      <text x="709" y="48">Detailed extract</text>
+      <text x="709" y="172">Monthly summary</text>
+    </g>
+    <text x="120" y="136">1,000,000 rows</text>
+    <text x="120" y="162">Check types</text>
+    <text x="387" y="136">Two sites in 2024</text>
+    <text x="387" y="162">221,341 readings</text>
+    <text x="709" y="75">One row per reading</text>
+    <text x="709" y="99">221,341 rows</text>
+    <text x="709" y="199">One row per site per month</text>
+    <text x="709" y="223">24 rows</text>
+    <text x="430" y="267" font-weight="bold" fill="#126861">Do the 24 monthly counts add up to 221,341?</text>
+  </g>
+</svg>

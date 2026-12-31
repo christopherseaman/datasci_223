@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 268" width="860" height="268" role="img" aria-labelledby="title desc">
+  <title id="title">What has to fit in 16 GB?</title>
+  <desc id="desc">A 6 GB CSV could expand to 14 GB. Holding another full copy in memory would require 28 GB before other processes.</desc>
+  <rect width="860" height="268" fill="#f6f9fa"/>
+  <g font-family="DejaVu Sans, sans-serif" font-size="17" fill="#122f40">
+    <text x="24" y="34" font-weight="bold" font-size="21">One file, three different sizes</text>
+    <text x="579" y="35" font-weight="bold" fill="#923a22">16 GB of RAM</text>
+    <text x="24" y="85">CSV on disk</text>
+    <text x="24" y="140">Decoded table</text>
+    <text x="24" y="195">Table + full copy</text>
+    <rect x="190" y="59" width="138" height="38" fill="#426383"/>
+    <rect x="190" y="114" width="322" height="38" fill="#126861"/>
+    <rect x="190" y="169" width="322" height="38" fill="#126861"/>
+    <rect x="512" y="169" width="322" height="38" fill="#a94429"/>
+    <g fill="white" font-weight="bold" text-anchor="end">
+      <text x="314" y="84">6 GB</text>
+      <text x="498" y="139">14 GB</text>
+      <text x="498" y="194">14 GB</text>
+      <text x="820" y="194">28 GB total</text>
+    </g>
+    <path d="M558 26V218" stroke="#fff" stroke-width="5"/>
+    <path d="M558 26V218" stroke="#923a22" stroke-width="2.5" stroke-dasharray="6 4"/>
+    <text x="24" y="246" font-size="16">Illustrative sizes. The operating system and other applications also need memory.</text>
+  </g>
+</svg>

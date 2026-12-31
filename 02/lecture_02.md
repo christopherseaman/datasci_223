@@ -2,806 +2,586 @@
 
 ## Links & Self-Guided Review
 
-<details>
-<summary>Details</summary>
+- [Polars User Guide](https://docs.polars.io/user-guide/) · [Query optimizations](https://docs.polars.io/user-guide/lazy/optimizations/) · [Streaming](https://docs.polars.io/user-guide/concepts/streaming/)
+- [BONUS: SQL interview practice, Parquet layout, profiling and local setup](BONUS.md)
 
-- [Polars User Guide](https://docs.pola.rs/user-guide/) – official docs with eager + lazy API examples
-- [Apache Arrow Columnar Format](https://arrow.apache.org/overview/) – why columnar memory layouts matter
-- [Parquet Fundamentals](https://parquet.apache.org/docs/file-format/) – format internals and predicate pushdown
-- [Real Python: Working With Large CSVs](https://realpython.com/csv-python/#working-with-large-csv-files-using-pandas) – diagnosing `MemoryError`
-- [VS Code: Python performance tips](https://code.visualstudio.com/docs/python/python-tutorial) – environment setup + profiling
-- `scripts/fetch_xkcd_2x.py` – grab XKCD comics (see `all_xkcd.csv` index) for lecture visuals
+<details>
+<summary>Storage, CSV imports and performance</summary>
+
+- [Apache Arrow](https://arrow.apache.org/overview/) explains how columns sit in memory.
+- [Parquet file layout](https://parquet.apache.org/docs/file-format/) shows how readers locate columns on disk.
+- [Polars CSV options](https://docs.polars.io/api/python/stable/reference/api/polars.scan_csv.html) cover dates, missing values and schema overrides.
+- [SQL on pandas with DuckDB](https://duckdb.org/2021/05/14/sql-on-pandas.html#joins) compares where different approaches filter records before joining.
 
 </details>
 
 ## Why Memory Limits Sneak Up On Us
 
-![Dataset vs laptop memory](media/memory_vs_dataset.png)
+A colleague wants monthly heart rate summaries for UCSF and ZSFG during 2024. Then comes a second request.
 
-_Chart shows estimated in-memory size; raw on-disk sizes are in the table below._
+> Could you also send me all the readings behind those numbers?
 
-Health datasets outgrow laptop RAM quickly: a handful of CSVs with vitals, labs, and encounters can exceed 16 GB once loaded. Attempting to "just read the file" leads to system thrash, swap usage, and eventually Python `MemoryError`s that interrupt the workflow.
+Same files, same filters, same laptop. The first result has at most 24 rows. The second could crash the notebook.
 
-#### Laptop specs vs dataset footprints
+### Laptop specs vs dataset footprints
 
-| Dataset                              | Typical raw size | In-memory pandas size            | Fits on 16 GB laptop?   |
-| ------------------------------------ | ---------------- | -------------------------------- | ----------------------- |
-| Intake forms (CSV)                   | 250 MB           | ~1.2 GB (due to dtype inflation) | ✅                      |
-| Longitudinal vitals (CSV)            | 6 GB             | ~14 GB                           | ⚠️ borderline           |
-| EHR encounter log (CSV)              | 18 GB            | ~42 GB                           | ❌                      |
-| Imaging metadata (Parquet)           | 9 GB             | ~9 GB                            | ⚠️ if other apps closed |
-| Claims archive (partitioned Parquet) | 120 GB           | streamed                         | ✅ (with streaming)     |
+| Example dataset | On disk | Estimated in memory | Fits in 16 GB? |
+| --- | ---: | ---: | --- |
+| Intake forms (CSV) | 250 MB | 1.2 GB | Yes |
+| Longitudinal vitals (CSV) | 6 GB | 14 GB | Borderline |
+| EHR encounter log (CSV) | 18 GB | 42 GB | No |
+| Imaging metadata (Parquet) | 9 GB | 9 GB | Depends on the operation |
+| Claims archive (Parquet) | 120 GB | Depends on columns and types | What needs to fit? |
+
+![A 6 GB file expands to 14 GB. A temporary copy can push the same analysis beyond 16 GB.](media/memory_budget.svg)
+
+Decoding text and decompressing columns change the table's size. A join may need space for both tables and all their matches. That **peak memory** can dwarf the final result.
+
+<details>
+<summary>How much space does a string take in pandas 3?</summary>
+
+A CSV contains `UCSF` and `ZSFG` repeated 5,000 times each. Both columns below display the dtype `str`.
+
+| String storage | `s.memory_usage(index=False, deep=True)` |
+| --- | ---: |
+| Python | 530,000 bytes |
+| PyArrow | 120,000 bytes |
+
+Measured with Python 3.13, pandas 3.0.5 and PyArrow 25. The [pandas string default](https://pandas.pydata.org/docs/whatsnew/v3.0.0.html) depends on the installed packages. These figures cover one column.
+
+</details>
 
 #### Warning signs you are hitting RAM limits
 
-- `top` or `Activity Monitor` shows Python ballooning toward total RAM
-- Fans spin, everything slows, disk swap spikes
-- OS kills kernel/terminal; `MemoryError` or `Killed: 9` messages
-- Notebook kernel restarts when running seemingly "simple" cells
+- `top` or Activity Monitor shows Python approaching total RAM.
+- Fans spin, everything slows down and disk swap spikes.
+- Python raises `MemoryError` or the operating system kills the kernel before Python can respond.
 
-![Data quality fire drill](media/xkcd_data_quality.png)
+#### Quick pivot when pandas struggles
 
-_If the rows are literally on fire, start fixing quality before scaling anything else._
-
-Grab a quick sense of scale (`du -sh data/`, `wc -l big_file.csv`) before committing to a full load—if numbers dwarf your RAM, pivot immediately.
-
-#### Quick pivot when pandas crashes
-
-1. **Stop the read** once memory spikes—killing the kernel only hides the problem.
-2. **Profile the file size** (`du -sh`, `wc -l`) so you know what you are up against.
-3. **Convert the source** to Parquet or Arrow once using a machine with headroom.
-4. **Rebuild the transform** with Polars lazy scans (`pl.scan_*`) and streaming collects.
-5. **Cache intermediate outputs** so future runs never touch the raw CSV again.
-
-#### Code Snippet: Pushing pandas too far
-
-```python
-import pandas as pd
-from pathlib import Path
-
-PATH = Path("data/hospital_records_2020_2023.csv")
-
-try:
-    df = pd.read_csv(PATH)
-except MemoryError:
-    raise SystemExit(
-        "Dataset too large: consider chunked loading or Polars streaming"
-    )
-```
-
-This is the moment to stop fighting pandas and switch strategies (column pruning, chunked readers, or a Polars lazy pipeline) _before_ debugging phantom crashes.
+1. Check `du -sh data/` and leave room for other applications.
+2. Try `usecols`, Parquet filters or chunks for independent batches.
+3. For repeated scans and joins, let Polars plan the calculation before loading the records.
 
 ## Polars Essentials
 
-### Columnar storage (row vs column)
+### Columnar storage
 
-Columnar formats keep same-typed values together, which makes scans faster and cheaper than row-wise text formats.
+![Row storage keeps each record together. Columnar storage groups values of the same field.](media/columnar.png)
 
-![Row vs column layout](media/columnar.png)
+A CSV reader works through lines of text. Parquet stores chunks of each column together. A query that only needs heart rates can leave a long notes column on disk.
 
-Why this matters for Polars + Parquet:
+Parquet divides records into **row groups**. Which groups can a January report skip?
 
-- **Projection pushdown:** read only the columns you select.
-- **Predicate pushdown:** skip row groups whose stats fail the filter.
-- **Compression:** contiguous same-typed values compress more effectively.
+| Group | Earliest reading | Latest reading | Decision |
+| --- | --- | --- | --- |
+| A | December 1 | December 31 | Skip |
+| B | December 31 | January 12 | Read and filter |
+| C | January 13 | February 2 | Read and filter |
+| D | February 3 | February 28 | Skip |
 
-_Prompt:_ If you only need `patient_id` + `heart_rate`, what does a columnar engine read vs a CSV reader?
+With suitable statistics the reader can rule out A and D. A CSV filter can discard unwanted rows early while still reading through the file.
 
-![SIMD on columnar data](media/simd.png)
+### Three objects worth knowing
 
-SIMD works best when values are contiguous in memory, which columnar layouts enable.
+| Object | What it represents | Example |
+| --- | --- | --- |
+| `DataFrame` | Data in memory | `pl.DataFrame({"heart_rate": [70, 80]})` |
+| `LazyFrame` | A plan for obtaining a result | `pl.scan_parquet("vitals.parquet")` |
+| `Expr` | A calculation on columns | `pl.col("heart_rate").mean()` |
 
-![Polars vs pandas runtime](media/polars_vs_pandas.png)
+An **eager** operation runs immediately. A **lazy** operation adds to the plan. Polars uses explicit columns for keys. Expressions let its engine work on whole columns without a Python loop over records.
 
-_Example benchmark on a 12M-row vitals dataset on a single laptop; exact timings vary by hardware and data layout._
+#### Code Snippet: Try an expression on a small table
 
-pandas is ubiquitous and a great default; Polars is often adopted case-by-case when you hit real constraints (runtime, memory, I/O).
+```python
+import polars as pl
 
-Polars is pandas without the hidden index and with a Rust engine under the hood. Two mindshifts:
+check = pl.DataFrame({"heart_rate": [70, 80, None]})
+hr = pl.col("heart_rate")
+check.select(hr.mean().alias("mean_hr"), hr.null_count().alias("missing"))
+```
 
-- **Everything is explicit columns**—no surprise index alignment.
-- **Expressions replace per-row Python**—filters, casts, joins compile to vectorized Rust kernels.
+The mean is 75. One reading is missing. The same expressions work on a lazy scan.
 
-#### Reference Card: pandas → Polars translation
+#### Reference Card: pandas → Polars
 
-| To do this              | You know this in pandas         | Do this in Polars                                          |
-| ----------------------- | ------------------------------- | ---------------------------------------------------------- |
-| Load a CSV              | `pd.read_csv("file.csv")`       | `pl.read_csv("file.csv")` _(eager preview)_                |
-| Lazy scan (build plan)  | _(no equivalent)_               | `pl.scan_csv("file.csv")` _(build plan, nothing runs yet)_ |
-| Filter rows             | `df[df.age > 65]`               | `.filter(pl.col("age") > 65)`                              |
-| Add/transform columns   | `df.assign(bmi=...)`            | `.with_columns(pl.col("weight") / pl.col("height")**2)`    |
-| Aggregate by group      | `df.groupby("cohort").agg(...)` | `.group_by("cohort").agg([...])`                           |
-| Join tables             | `df.merge(dim, on="id")`        | `.join(dim, on="id")`                                      |
-| Stream-collect results  | _(n/a)_                         | `.collect(engine="streaming")`                             |
+| Task | pandas | Polars |
+| --- | --- | --- |
+| Read immediately | `pd.read_csv(path)` | `pl.read_csv(path)` |
+| Prepare a scan | No direct equivalent | `pl.scan_csv(path)` |
+| Choose columns | `df[["age"]]` | `df.select("age")` |
+| Filter rows | `df[df.age > 65]` | `df.filter(pl.col("age") > 65)` |
+| Add a column | `df.assign(bmi=...)` | `df.with_columns(expr.alias("bmi"))` |
+| Aggregate | `df.groupby("site").agg(...)` | `df.group_by("site").agg(...)` |
+| Match records | `df.merge(dim, on="id")` | `df.join(dim, on="id")` |
 
 ### `scan_csv` and `scan_parquet`
 
-Lazy scans build a query plan without loading the full dataset. Use them for large files, globs, and any pipeline you want to keep in streaming mode.
-
-#### Reference Card: `scan_csv` / `scan_parquet`
-
-- **Function:** `pl.scan_csv(...)`, `pl.scan_parquet(...)`
-- **Purpose:** Create a `LazyFrame` for pushdown + optimization
-- **Key Parameters:**
-  - `try_parse_dates` (CSV): parse date-like strings during scan
-  - `columns` (both): read only specific columns
-  - `dtypes` / `schema` (CSV): set column types and avoid inference
-- **Returns:** `LazyFrame`
-
-#### Code Snippet: Lazy scan + schema preview
+A wildcard like `*.parquet` matches multiple files. Inspect the schema before assuming their types.
 
 ```python
-import polars as pl
-
-sensor = pl.scan_parquet("data/sensor_hrv/*.parquet")
-vitals = pl.scan_csv("data/vitals/*.csv", try_parse_dates=True)
-
-print(sensor.collect_schema())
+vitals = pl.scan_parquet("data/vitals/*.parquet")
+events = pl.scan_csv("events.csv", schema_overrides={"patient_id": pl.String})
 print(vitals.collect_schema())
 ```
 
-#### Reference Card: `collect_schema()`
-
-- **Method:** `LazyFrame.collect_schema()`
-- **Purpose:** Retrieve column names and data types without executing the full query
-- **Returns:** `Schema` (dict-like mapping of column names → dtypes)
-- **Why use it:**
-    - Avoids the "resolving schema is expensive" warning you get from `.schema` on a `LazyFrame`
-    - Fast introspection—validates your pipeline before collecting
-    - Confirms dtypes after casts or transforms
-
-### `pl.DataFrame()`
-
-Use `pl.DataFrame()` to build small in-memory tables for benchmarks, checks, or plotting.
-
-#### Reference Card: `pl.DataFrame`
-
-- **Function:** `pl.DataFrame(...)`
-- **Purpose:** Create a Polars `DataFrame` from Python data
-- **Key Parameters:**
-  - `data`: dict of columns or list of rows
-  - `schema`: optional column names/types
-- **Returns:** `DataFrame`
-
-#### Code Snippet: Small benchmark table
-
-```python
-import polars as pl
-
-bench = pl.DataFrame(
-    {
-        "engine": ["polars (streaming)", "pandas (pyarrow + in-mem groupby)"],
-        "seconds": [19.7, 318.0],
-        "memory_mb": [0.82, 52051.3],
-    }
-)
-```
+`collect_schema()` resolves column names and types. A CSV reader can infer integers from early records and fail on `A103` later. String IDs also preserve leading zeros.
 
 ### `select()` and `filter()`
 
-`select()` chooses columns (or expressions); `filter()` keeps rows that match a boolean expression. Use both early for pushdown.
+Which columns does Polars need for our colleague's detailed extract?
 
-#### Reference Card: `select` / `filter`
+![The scan uses five of six columns. Facility supplies a filter, four columns reach the extract and notes stay on disk.](media/vitals_projection.svg)
 
-- **Select:** `.select([col1, col2, expr.alias("new")])`
-- **Filter:** `.filter(pl.col("...") >= 0)`
-- **Notes:** chained filters are fine; projections + filters often push down to the scan
-
-#### Code Snippet: Projection + predicate pushdown
+#### Code Snippet: Projection and predicate pushdown
 
 ```python
-import polars as pl
-
-vitals = (
-    pl.scan_parquet("data/vitals/*.parquet")
-    .filter(pl.col("facility").is_in(["UCSF", "ZSFG"]))
-    .filter(pl.col("timestamp") >= pl.datetime(2024, 1, 1))
-    .select([
-        "patient_id",
-        "timestamp",
-        "heart_rate",
-        pl.col("bmi").cast(pl.Float32).alias("bmi"),
-    ])
+in_scope = vitals.filter(
+    pl.col("facility").is_in(["UCSF", "ZSFG"]),
+    pl.col("timestamp") >= pl.datetime(2024, 1, 1),
+    pl.col("timestamp") < pl.datetime(2025, 1, 1),
 )
+extract = in_scope.select("patient_id", "timestamp", "heart_rate", "bmi")
+print(extract.explain())
 ```
+
+`explain()` shows the optimized plan. Look for these lines in the scan.
+
+```text
+Parquet SCAN [vitals.parquet]
+PROJECT 5/6 COLUMNS
+SELECTION: ... facility ... timestamp ...
+```
+
+- **Projection pushdown** reads just the five columns needed by the query.
+- **Predicate pushdown** moves the filters toward the scan.
+- `facility` helps choose rows, then disappears from the extract. Keep `in_scope` for the monthly report.
+
+Selecting the four output columns first hides `facility` from the filter. Polars raises `ColumnNotFoundError` while planning.
 
 ### `with_columns()` and expression helpers
 
-Expressions let you define column logic once and push it down into the engine.
-
-#### Reference Card: Expression toolbox
-
-- **Core:** `pl.col(...)`, `pl.lit(...)`, `.with_columns([...])`
-- **String + list:** `.str.split(...)`, `.list.get(...)`, `pl.concat_str([...])`
-- **Datetime:** `.str.strptime(...)`, `.dt.date()`, `.dt.hour()`, `.dt.year()`, `.dt.month()`
-- **Filtering:** `.is_in(...)`, `.is_between(...)`
-- **Types + bounds:** `.cast(...)`, `.clip(lower_bound=..., upper_bound=...)`
-
-#### Code Snippet: Derive keys + time parts
+`with_columns()` replaces any column sharing a new expression's name. Without the alias below, Polars writes BMI into `weight_kg`. Someone weighing 80 kg at 2 metres suddenly weighs 20 kg!
 
 ```python
-import polars as pl
-
-sensor = (
-    pl.scan_parquet("data/sensor_hrv/*.parquet")
-    .with_columns([
-        pl.concat_str([pl.lit("USER-"), pl.col("device_id").str.split("-").list.get(1)]).alias("user_id"),
-        pl.col("ts_start").dt.date().alias("date"),
-        pl.col("ts_start").dt.hour().alias("hour"),
-    ])
-    .filter(pl.col("hour").is_between(22, 23) | pl.col("hour").is_between(0, 6))
-)
-
-vitals = (
-    pl.scan_csv("data/vitals/*.csv", try_parse_dates=True)
-    .with_columns([
-        pl.col("timestamp").str.strptime(pl.Datetime, strict=False).alias("timestamp"),
-        pl.col("bmi").cast(pl.Float32).clip(lower_bound=12, upper_bound=70).alias("bmi"),
-    ])
-)
+bmi = pl.col("weight_kg") / pl.col("height_m")**2
+intake.with_columns(bmi.alias("bmi"))
 ```
 
-### Distinct counts and prefix filters
+| Need | Expression |
+| --- | --- |
+| Parse timestamp text once | `pl.col("timestamp").str.to_datetime()` |
+| Extract an hour from a datetime | `pl.col("ts_start").dt.hour()` |
+| Check a range including endpoints | `pl.col("hour").is_between(0, 6)` |
+| Convert a measurement | `pl.col("bmi").cast(pl.Float32)` |
+| Flag a value for review | `(pl.col("bmi") > 70).alias("check_bmi")` |
 
-When you summarize events by site, you often want distinct patients and a quick way to filter code prefixes. Polars gives you both with `unique()` and string expressions.
-
-| code  | starts_with("E11") |
-| ----- | ------------------- |
-| E11.9 | True                |
-| E11.65| True                |
-| I10   | False               |
-
-#### Reference Card: Distinct + prefix helpers
-
-- **Distinct rows:** `.select([...]).unique()` (keeps one row per key combo)
-- **Distinct counts:** `.group_by("site_id").agg(pl.n_unique("patient_id"))`
-- **Prefix filter:** `pl.col("code").str.starts_with("E11")`
-- **Null fill:** `.with_columns(pl.col("diabetes_patients").fill_null(0))`
-- **Rounding:** `.with_columns(pl.col("diabetes_prevalence").round(3))`
-
-#### Code Snippet: Distinct patients + prefix filter
-
-```python
-import polars as pl
-
-dx_diabetes = dx_events.filter(pl.col("code").str.starts_with(prefix))
-
-patients_by_site = (
-    events_filtered.select(["site_id", "patient_id"])
-    .unique()
-    .group_by("site_id")
-    .agg(pl.len().alias("patients_seen"))
-)
-```
-
-#### Aside: Data model for health-data workflows
-
-Many health-data pipelines involve multiple sources, repeated measurements, and joins that can accidentally multiply rows. _Grain_ = the unit of observation in a table.
-
-| Table          | Grain                                 | Join key(s)                                                    | Typical use                     |
-| -------------- | ------------------------------------- | -------------------------------------------------------------- | ------------------------------- |
-| `user_profile` | 1 row per `user_id`                   | `user_id`                                                      | Demographics / grouping         |
-| `sleep_diary`  | 1 row per `user_id` per day           | `user_id`, `date`                                              | Nightly outcomes                |
-| `sensor_hrv`   | many rows per device in 5-min windows | derive `user_id` from `device_id`; also `date` from `ts_start` | High-volume physiology          |
-| `encounters`   | many rows per `patient_id`            | `patient_id`                                                   | Events/visits to count/stratify |
-| `vitals`       | many rows per `patient_id`            | `patient_id` (+ time filter)                                   | Measurements to summarize       |
-
-Two practical rules:
-
-- Know the _grain_ before you join (one-to-many joins are normal; many-to-many joins often explode row counts).
-- Decide early whether you want “per-patient”, “per-encounter”, or “per-month” outputs, and aggregate to that grain before expensive joins.
-
-### `group_by` + `agg` + `join`
-
-Aggregations and joins are the core of most tabular pipelines. Keep joins at the right grain, then summarize.
-
-#### Reference Card: `group_by`, `agg`, `join`, `sort`
-
-- **Group + aggregate:** `.group_by([...]).agg([...])`
-- **Common aggregations:** `pl.len()`, `pl.mean(...)`, `pl.median(...)`, `pl.sum(...)`, `pl.corr(...)`
-- **Join:** `.join(other, on=..., how=...)` (know the join grain)
-- **Order:** `.sort([...])` (global sort can break streaming)
-
-#### Code Snippet: Monthly facility summary
-
-```python
-encounters = pl.scan_csv("data/encounters/*.csv", try_parse_dates=True)
-vitals = pl.scan_csv("data/vitals/*.csv", try_parse_dates=True)
-
-summary = (
-    vitals.join(
-        encounters.filter(pl.col("facility").is_in(["UCSF", "ZSFG"])),
-        on="patient_id",
-        how="inner",
-    )
-    .group_by([
-        "facility",
-        pl.col("timestamp").dt.year().alias("year"),
-        pl.col("timestamp").dt.month().alias("month"),
-    ])
-    .agg([
-        pl.len().alias("num_vitals"),
-        pl.mean("heart_rate").alias("avg_hr"),
-        pl.mean("bmi").alias("avg_bmi"),
-    ])
-    .sort(["facility", "year", "month"])
-)
-```
-
-#### Code Snippet: pandas vs Polars
-
-```python
-import pandas as pd
-import polars as pl
-
-# pandas: full load, then work
-pandas_result = (
-    pd.read_csv("data/vitals.csv")
-      .query("timestamp >= '2024-01-01'")
-      .groupby("patient_id")
-      .heart_rate.mean()
-)
-
-# polars: lazy scan, stream collect
-polars_result = (
-    pl.scan_csv("data/vitals.csv")
-      .filter(pl.col("timestamp") >= pl.datetime(2024, 1, 1))
-      .group_by("patient_id")
-      .agg(pl.mean("heart_rate").alias("avg_hr"))
-      .collect(engine="streaming")
-)
-```
-
-#### Does pandas support larger-than-memory data now?
-
-Core pandas is still fundamentally in-memory for operations like groupby, joins, sorts, etc.
-
-- What has improved a lot is I/O and dtypes via `pyarrow` (projection/predicate pushdown at read time; Arrow-backed strings/types).
-- For larger-than-RAM pipelines, common tools include DuckDB, Polars, Dask/Modin, Vaex, or PyArrow dataset/compute (depending on the task).
-- pandas is catching up on Parquet I/O via `pyarrow` (projection/predicate pushdown), but most pandas transforms (groupby/join/sort) still run in-memory.
-
-#### Columnar hand-off
-
-Convert each raw CSV to Parquet once, then keep everything columnar:
-
-```python
-import os
-import polars as pl
-
-source = "data/patient_vitals.csv"
-pl.read_csv(source).write_parquet("data/patient_vitals.parquet", compression="zstd")
-
-csv_mb = os.path.getsize(source) / 1024**2
-parquet_mb = os.path.getsize("data/patient_vitals.parquet") / 1024**2
-print(f"{csv_mb:.1f} MB → {parquet_mb:.1f} MB ({csv_mb / parquet_mb:.2f}x smaller)")
-```
-
-Use `LazyFrame.collect_schema()` (not `lazyframe.schema`) to confirm dtypes, and partition long histories by `year` or `facility` so streaming scans stay sub-gigabyte.
-
-#### Advanced aside: Parquet layout (why it affects speed)
-
-- Parquet stores data in **row groups**; each row group contains per-column chunks plus min/max stats that enable predicate pushdown.
-- If you frequently filter on `facility` or `year`, consider **partitioning** your dataset by those columns (fewer bytes scanned).
-- Avoid thousands of tiny Parquet files (metadata overhead); prefer fewer, reasonably sized files with consistent schema.
-
-![Health data reality check](media/xkcd_health_data.png)
-
-## LIVE DEMO
-
-See [`demo/01a_streaming_filter.md`](./demo/01a_streaming_filter.md) for the Polars basics walkthrough.
-
-## Lazy Execution & Streaming Patterns
-
-### `LazyFrame` methods
-
-Most of this lecture uses a `LazyFrame` pipeline (`pl.scan_* → ... → collect/sink`). If you learn these methods, you can read almost every Polars example we write this quarter.
-
-| Goal                              | Method                          | Notes                                                                         |
-| --------------------------------- | ------------------------------- | ----------------------------------------------------------------------------- |
-| Inspect columns + dtypes          | `.collect_schema()`             | Preferred for `LazyFrame`; avoids the "resolving schema is expensive" warning |
-| See the query plan                | `.explain()`                    | Helps you spot joins/sorts and confirm pushdown                               |
-| Keep only columns you need        | `.select([...])`                | Enables projection pushdown                                                   |
-| Filter rows early                 | `.filter(...)`                  | Enables predicate pushdown                                                    |
-| Create/transform columns          | `.with_columns(...)`            | Use expressions (`pl.col(...)`, `pl.when(...)`) instead of Python loops       |
-| Aggregate to a target grain       | `.group_by(...).agg([...])`     | Often do this _before_ joining large tables                                   |
-| Combine tables                    | `.join(other, on=..., how=...)` | Know the grain to avoid many-to-many explosions                               |
-| Collect results                   | `.collect(engine="streaming")`  | Streaming helps when the plan supports it                                     |
-| Write without loading into Python | `.sink_parquet("...")`          | Writes directly to disk from the lazy pipeline                                |
-
-![Lazy query plan sketch](media/lazy_plan.png)
-
-### `LazyFrame.explain()` and `.collect(engine="streaming")`
-
-`explain()` prints the optimized plan so you can spot scans, filters, joins, and aggregations.
-
-```text
-== Optimized Plan ==
-SCAN PARQUET [data/labs/*.parquet]
-  SELECTION: [(col("test_name") == "HbA1c")]
-  PROJECT: [patient_id, test_name, result_value]
-JOIN INNER [patient_id]
-  LEFT: SCAN PARQUET [data/patients/*.parquet]
-  RIGHT: (selection/project above)
-AGGREGATE [age_group, gender]
-  [mean(result_value)]
-```
-
-_Format varies by Polars version; look for scan -> filter -> join -> aggregate._
-
-![Flawed data](media/flawed_data.png)
-
-Lazy plans shine once you chain multiple operations: the engine reorders filters, drops unused columns, and chooses whether to stream.
-
-#### Diagnose and trust the plan
-
-- `query.explain()` outlines scan → filter → join → aggregate so you can spot expensive steps.
-- `query.collect(engine="streaming")` opts into streaming; Polars swaps to an in-memory engine only when necessary (e.g., global sorts).
-- `.sink_parquet("outputs/summary.parquet")` writes directly to disk without loading the DataFrame into Python.
+If `try_parse_dates=True` already produced a datetime, use `.dt` directly. Keep the original measurements. Clipping a BMI of 82 to 70 hides the value that deserved inspection.
 
 ### `collect()` and `sink_parquet()`
 
-`collect()` loads a LazyFrame into a DataFrame in memory. `sink_parquet()` writes straight to disk without loading into Python.
+[Streaming](https://docs.polars.io/user-guide/concepts/streaming/) lets Polars process batches. A collected result still needs room in memory.
 
-#### Reference Card: Collecting and sinking
+| Requested result | Method | Where the result goes |
+| --- | --- | --- |
+| First 20 readings | `extract.head(20).collect()` | Small preview |
+| Number of rows | `extract.select(pl.len()).collect().item()` | One number |
+| Small report | `query.collect(engine="streaming")` | DataFrame |
+| All qualifying readings | `extract.sink_parquet(path)` | File on disk |
 
-- **`collect()`**: execute and return a DataFrame (in memory)
-- **`collect(engine="streaming")` / `collect(streaming=True)`**: stream when possible
-- **`sink_parquet(path)`**: write without loading into Python
-- **`pl.read_parquet(path)`**: eager read for spot checks
-- **`write_csv(path)`**: DataFrame -> CSV after collect
-
-#### Code Snippet: Stream, then write
+#### Code Snippet: Columnar handoff
 
 ```python
-result = query.collect(engine="streaming")
-result.write_parquet("outputs/summary.parquet")
-result.write_csv("outputs/summary.csv")
-
-query.sink_parquet("outputs/summary_sink.parquet")
-
-check = pl.read_parquet("outputs/summary.parquet")
-check.describe()
+extract.sink_parquet("readings.parquet")
+saved = pl.scan_parquet("readings.parquet")
+print(saved.collect_schema())
+print(saved.select(pl.len()).collect().item())
 ```
 
-### `to_pandas()`
+For a large CSV conversion, use `pl.scan_csv(path).sink_parquet(destination)`. Each separate collection or sink can run the plan again.
 
-Sometimes the fastest path to compatibility is converting to pandas for plotting or library support.
+![A clinician worries about the sheer number of measurements and the patient's family history of having a family.](media/xkcd_health_data.png)
 
-> "~~AK-47~~ pandas. ~~The very best there is.~~ When you absolutely, positively got to ~~kill every motherfucker in the room~~ be compatible with everything, accept no substitutes." - _Jackie Brown_
+## LIVE DEMO!
 
-#### Reference Card: `to_pandas`
+[Audit the wearable feed in Colab](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/02/demo/01a_streaming_filter.ipynb)
 
-- **Method:** `.to_pandas()`
-- **Purpose:** Convert a Polars `DataFrame` to pandas for compatibility
-- **Note:** Use after filtering/aggregating to keep the pandas DataFrame small
+## Counting, Grouping and Joining at Scale
 
-#### Code Snippet: Convert for plotting
+### What does one row represent?
+
+The wearable extract has one row per segment. Noor wants to count **nights** with usable data. Name the **grain**, the unit of observation in each table.
+
+| Table | One row per | Candidate key |
+| --- | --- | --- |
+| `user_profile` | Participant | `user_id` |
+| `sleep_diary` | Participant and bedtime date | `user_id, date` |
+| `sensor_hrv` | Five minute segment | `device_id, ts_start` |
+| `encounters` | Visit | `encounter_id` |
+| `vitals` | Measurement | `reading_id` when supplied |
+
+Two readings of 25.2500 at 00:01 and 00:02 give one distinct value but two observations. If `sensor.select("device_id", "ts_start").unique()` returns fewer rows than the input, some keys repeat.
+
+*Adapted from DataCooker, Time Series, slide 3.*
+
+### Distinct counts and prefix filters
+
+A clinic wants the share of patients with a recorded diagnosis code starting with `E11`. The denominator includes everyone with a qualifying diagnosis event at that site during the reporting period.
+
+| Site | Patient | Code | Starts with `E11`? |
+| --- | --- | --- | --- |
+| North | A | E11.9 | Yes |
+| North | A | E11.65 | Yes |
+| North | B | I10 | No |
+| North | C | I10 | No |
+| South | B | I10 | No |
+
+North has two matches among four records. How many **patients** qualify? Should South appear in the report?
+
+#### Code Snippet: Count within the eligible population
+
+```python
+patient = pl.col("patient_id")
+match = pl.col("code").str.starts_with("E11")
+
+by_site = eligible_events.group_by("site_id").agg(
+    patient.drop_nulls().n_unique().alias("seen"),
+    patient.filter(match).drop_nulls().n_unique().alias("matched"),
+)
+```
+
+Filtering **inside** the second aggregation preserves North's denominator and South's zero. Divide `matched` by `seen` only when `seen` is positive. Rank sites using the full fraction before rounding for display.
+
+#### Reference Card: Which count would you put in SQL?
+
+| Count | Polars | SQL |
+| --- | --- | --- |
+| Rows | `pl.len()` | `COUNT(*)` |
+| Recorded IDs | `patient.count()` | `COUNT(patient_id)` |
+| Identifiable patients | `patient.drop_nulls().n_unique()` | `COUNT(DISTINCT patient_id)` |
+
+Polars counts null as a distinct value in `n_unique()`. Try IDs `[7, 7, null]` with heart rates `[70, 80, 120]`.
+
+- One identifiable patient contributes two readings with a mean of 75.
+- All three readings qualify for a measurement average of 90. Report one unidentified reading separately.
+- Polars groups missing IDs together. Use `groupby("patient_id", dropna=False)` for the same audit in pandas.
+
+### SQL interview practice
+
+> Return each site’s eligible patient count and the number with an E11 code. Keep sites with eligible patients and zero matches.
+
+Clarify whether B counts once overall or once at each site. Here B contributes to both site denominators.
+
+`FROM` identifies the input. `GROUP BY` makes one result row per site. `SELECT` specifies what to return. A `WHERE` clause would filter rows before grouping.
+
+`LIKE 'E11%'` matches the prefix. Which rows would disappear if you added `WHERE code LIKE 'E11%'`?
+
+<details>
+<summary>Compare your reasoning with a SQL answer</summary>
+
+`CASE` returns an ID for matching rows and null otherwise. `COUNT(DISTINCT ...)` ignores nulls and repeated IDs.
+
+```sql
+SELECT site_id,
+       COUNT(DISTINCT patient_id) AS seen,
+       COUNT(DISTINCT CASE WHEN code LIKE 'E11%' THEN patient_id END) AS matched
+FROM eligible_events
+GROUP BY site_id
+ORDER BY site_id
+```
+
+| Site | Seen | Matched | Matched ÷ seen |
+| --- | ---: | ---: | ---: |
+| North | 3 | 1 | 33.3% |
+| South | 1 | 0 | 0% |
+
+The last column divides the two SQL counts. With that `WHERE` clause, North would report 100% and South would disappear.
+
+</details>
+
+**Interview question.** West sent no events. How would you include West and distinguish it from South?
+
+Start with the site roster. A left join keeps every site, even without a matching row in `by_site`. South has a share of zero. West has no denominator. Which site needs a call about missing data?
+
+### `group_by` + `agg` + `join`
+
+The distinct patient count looks right after an analyst joins heart rates to encounters. Does the mean survive?
+
+| Patient | Heart rates | Visits | Rows after matching on patient alone |
+| --- | --- | ---: | ---: |
+| A | 70, 80 | 3 | 6 |
+| B | 120 | 1 | 1 |
+
+#### Code Snippet: A join that silently changes the answer
+
+```python
+wrong = readings.join(encounters, on="patient_id", how="inner")
+wrong.select(pl.len(), patient.n_unique(), pl.mean("heart_rate"))
+```
+
+| Calculation | Contributions | Patients | Mean |
+| --- | --- | ---: | ---: |
+| Each measurement once | 70, 80, 120 | 2 | 90.0 |
+| After the faulty join | 70 and 80 three times each, 120 once | 2 | 81.4 |
+| Each patient once | 75, 120 | 2 | 97.5 |
+
+A patient visiting two facilities creates another trap. Selecting visits at UCSF can still pull in that patient's ZSFG readings.
+
+| Question | Approach |
+| --- | --- |
+| Where was each measurement taken? | Group vitals by their own facility. Skip the encounter join. |
+| Which visit produced it? | Require a reliable encounter key. Check for missing and multiple matches. |
+| Should patients contribute equally? | Average within patient first, then average those results. |
+
+Compare reading IDs before and after matching when available. One duplicated reading can hide one dropped reading.
+
+### Read the plan alongside the question
+
+A lab report groups HbA1c by age group and gender. Read this simplified optimized plan from the scans upwards.
+
+```text
+AGGREGATE mean(result_value) BY age_group, gender
+  LEFT JOIN ON patient_id
+    LEFT   SCAN labs.parquet      SELECTION test_name == "HbA1c"
+    RIGHT  SCAN profiles.parquet
+```
+
+```python
+a1c = labs.filter(pl.col("test_name") == "HbA1c")
+report = (
+    a1c.join(profiles, on="patient_id", how="left", validate="m:1")
+    .group_by("age_group", "gender")
+    .agg(pl.mean("result_value").alias("avg_hba1c"))
+)
+print(report.explain())
+```
+
+`validate="m:1"` permits many labs per patient and checks that profile keys are unique. A left join keeps labs without profiles. Check missing matches before interpreting the groups.
+
+Within one group, a patient contributes 6, 6 and 6. Another contributes 10. The mean reading is 7. The mean of patient averages is 8.
+
+### `sort()` and `sample()`
+
+![A librarian sorts every book’s pages together by page number.](media/xkcd_2791.png)
+
+Ana has readings at 08:00 and 08:02. Bo has one at 08:01. How long since Ana's last reading?
+
+Sorting everyone together suggests one minute. Within Ana's records the gap is two minutes. A random sample could lose her first reading entirely.
+
+| Goal | Method |
+| --- | --- |
+| Inspect the first rows | `query.head(20).collect()` |
+| Sample a table that already fits | `df.sample(n=min(2000, df.height), shuffle=True, seed=223)` |
+| Recover each patient's sequence | `query.sort("patient_id", "timestamp")` before calculating gaps within patient |
+
+### Build one row per bedtime date
+
+![A fictional clock skips 2027 after a year of negative leap seconds.](media/xkcd_3343.png)
+
+Two readings five minutes apart can land on different dates. The diary labels nights by **bedtime**. For an overnight window from 22:00 through 06:59, which records belong to January 15?
+
+| Local timestamp | Bedtime date | Eligible from January 15? |
+| --- | --- | --- |
+| January 15, 00:20 | January 14 | No |
+| January 15, 23:58 | January 15 | Yes |
+| January 16, 00:03 | January 15 | Yes |
+
+```python
+ts = pl.col("ts_start")
+hour = ts.dt.hour()
+bedtime = (
+    pl.when(hour <= 6).then(ts.dt.offset_by("-1d").dt.date())
+    .otherwise(ts.dt.date())
+)
+```
+
+Use segments that passed the quality check and have a verified participant ID. Assign bedtime dates **before** applying the diary cutoff.
+
+```python
+overnight = segments.filter((hour >= 22) | (hour <= 6))
+dated = overnight.with_columns(bedtime.alias("date"))
+nightly = dated.group_by("user_id", "date").agg(
+    pl.len().alias("num_segments"),
+    pl.mean("heart_rate").alias("night_mean_hr"),
+)
+roster = diary.join(nightly, on=["user_id", "date"], how="left", validate="1:1")
+```
+
+The eligible diary dates on the left determine which nights survive. `validate="1:1"` checks key uniqueness on both sides. Use `pl.col("num_segments").fill_null(0)` for absent segments. Leave the mean heart rate missing.
+
+Compare `pl.len()` with `pl.struct("user_id", "date").n_unique()`. Both should equal the number of eligible diary nights.
+
+## LIVE DEMO!!
+
+[Investigate the discrepancy in night coverage in Colab](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/02/demo/02a_lazy_join.ipynb)
+
+## Building a Polars Pipeline
+
+### Pipeline anatomy
+
+Our colleague needs a report by measurement site. What would joining encounters buy us?
+
+![Raw measurements pass through validation into a monthly report. The detailed extract branches off before aggregation.](media/measurement_flow.svg)
+
+*Adapted from the course collection's DE flow diagram and the [raw, validated and reporting layers](https://learn.microsoft.com/en-us/azure/databricks/lakehouse/medallion) used in data engineering.*
+
+The facility is already in `vitals`. Skip the join. When matching is necessary, check the expected rows before aggregating.
+
+### A configured report
+
+Let the analyst change sites and dates without editing Python.
+
+```yaml
+path: "data/vitals/*.parquet"
+facilities: ["UCSF", "ZSFG"]
+start: "2024-01-01"
+end: "2025-01-01"
+output: "monthly.parquet"
+```
+
+Read the YAML with `yaml.safe_load`. These timestamps use local reporting time.
+
+```python
+from datetime import datetime
+
+start = datetime.fromisoformat(config["start"])
+end = datetime.fromisoformat(config["end"])
+if start >= end:
+    raise ValueError("The reporting period must end after it starts")
+
+in_scope = pl.scan_parquet(config["path"]).filter(
+    pl.col("facility").is_in(config["facilities"]),
+    pl.col("timestamp").is_between(start, end, closed="left"),
+)
+```
+
+`closed="left"` includes the start and excludes the end. Adjacent years can share a boundary without counting midnight twice.
+
+| Reading | In the 2024 report? |
+| --- | --- |
+| December 31, 2023 at 23:59 | No |
+| January 1, 2024 at 00:00 | Yes |
+| December 31, 2024 at 23:59 | Yes |
+| January 1, 2025 at 00:00 | No |
+
+Move the end forward one day. Would 24 rows still be the upper limit?
+
+### Monthly facility summary
+
+Truncate timestamps to the first day of each month. The resulting key retains the year and sorts chronologically.
+
+```python
+month = pl.col("timestamp").dt.truncate("1mo").alias("month")
+monthly = (
+    in_scope.group_by("facility", month)
+    .agg(pl.len().alias("num_vitals"), pl.mean("heart_rate").alias("avg_hr"))
+    .sort("facility", "month")
+)
+result = monthly.collect(engine="streaming")
+```
+
+Four rows from the summary of one million synthetic readings appear below.
+
+| Facility | Month | Readings | Mean heart rate |
+| --- | --- | ---: | ---: |
+| UCSF | January 2024 | 9,402 | 87.12 |
+| UCSF | February 2024 | 8,828 | 86.71 |
+| ZSFG | January 2024 | 9,454 | 86.81 |
+| ZSFG | February 2024 | 8,889 | 87.11 |
+
+If a heart rate is missing, `pl.len()` still counts the row. Add `pl.col("heart_rate").count()` to show how many values contributed to the mean.
+
+### `to_pandas()` for plotting
+
+![Monthly mean heart rates in the two synthetic facilities. UCSF falls from January to February while ZSFG rises.](media/monthly_hr.svg)
+
+Convert the 24 rows when a plotting workflow expects pandas. Use one line per site.
 
 ```python
 import altair as alt
 
-df = query.collect(engine="streaming")
-plot_df = df.to_pandas()
-
-alt.Chart(plot_df).mark_line().encode(
-    x="timestamp:T",
-    y="avg_hr:Q",
-).properties(width=600, height=250)
+alt.Chart(result.to_pandas()).mark_line(point=True).encode(
+    x="month:T", y=alt.Y("avg_hr:Q", scale=alt.Scale(zero=False)),
+    color="facility:N", strokeDash="facility:N"
+)
 ```
 
-### SQL with `SQLContext`
+### pandas vs Polars
 
-Polars can run SQL over lazy frames. This is a thin layer over the same optimizer, so you still get pushdown and streaming when the plan supports it.
+Why does this scan need only **three** columns? Compare keys, counts and means before comparing timings.
 
-**NOTE:** Polars SQL is not a full-featured SQL engine; it covers common patterns (SELECT, WHERE, GROUP BY, JOIN) but lacks advanced features (CTEs, window functions, etc.). We will cover SQL in more detail next week.
+| Engine | Query time | Peak process memory | Estimated result size |
+| --- | ---: | ---: | ---: |
+| pandas 3.0.5 with PyArrow 25 | 59 ms | 219 MiB | 867 bytes |
+| Polars 2.2.0 streaming | 22 ms | 133 MiB | 576 bytes |
 
-#### Reference Card: `SQLContext`
+Both found **221,341 readings** across the same 24 groups. Both results fit in a kilobyte.
 
-- **Create:** `ctx = pl.SQLContext()`
-- **Register:** `ctx.register("table_name", lazy_frame)`
-- **Execute:** `query = ctx.execute("SELECT ...")` (returns a `LazyFrame`)
+<details>
+<summary>What exactly did the benchmark measure?</summary>
 
-#### Code Snippet: SQL-style query, lazy execution
+Python 3.13 on four ARM cores. Each number is the median of three fresh processes with cached input in RAM. Query time excludes imports. Peak resident memory includes them. Each library estimates its own table size differently.
+
+Both read facility, timestamp and heart rate from the same Parquet file. pandas used `read_parquet(columns=..., filters=...)` and grouped by facility and `pd.Grouper(key="timestamp", freq="MS")`. Both sorted the result.
+
+</details>
+
+### Memory profile and streaming limits
+
+![A possible streaming run levels off below the RAM limit while the eager run exceeds it.](media/memory_plateau.svg)
+
+A simple filter can finish one batch and release its memory. What if each incoming batch adds another million distinct patients to a running summary?
+
+![An illustrative resource monitor shows RAM rising from 6 to 13 GB even as CPU use falls.](media/resource_monitor.png)
+
+Watch the process in `htop` or Activity Monitor. The second run never levels off. What is it retaining?
+
+| Operation | What might grow? | First thing to try |
+| --- | --- | --- |
+| Grouping | One running calculation per key | Check the number of groups |
+| Join | Every combination of repeated keys | Validate the relationship |
+| Global sort | Data needed to establish order | Sort the small summary |
+| Wide pivot | One column per distinct label | Keep the table long |
+
+A preview limits the rows returned. A global sort before `head(20)` can still require work across the entire input.
+
+![At datacenter scale the technicians debate whether replacing the entire building is economical.](media/xkcd_datacenter.png)
+
+### Release a configured report
+
+Two nights have readings `[70, 70]` and `[50, 90]`. Both average 70. Could the monthly summary answer a question about peaks?
+
+*Adapted from DataCooker, Time Series, slides 31 and 32.*
+
+Keep the extract for questions about individual observations. Compare the two saved outputs for the same sites and dates. Offer a CSV of the small summary for spreadsheet users.
 
 ```python
-import polars as pl
-
-ctx = pl.SQLContext()
-ctx.register("vitals", pl.scan_parquet("data/vitals/*.parquet"))
-
-query = ctx.execute(
-    \"\"\"
-    SELECT patient_id, AVG(heart_rate) AS avg_hr
-    FROM vitals
-    WHERE timestamp >= '2024-01-01'
-    GROUP BY patient_id
-    \"\"\"
-)
-
-print(query.explain())
-result = query.collect(engine="streaming")
-result.describe()
+result.write_parquet(config["output"])
+published = pl.read_parquet(config["output"])
+detail_count = saved.select(pl.len()).collect().item()
+if published["num_vitals"].sum() != detail_count:
+    raise ValueError("Monthly counts disagree with the saved extract")
 ```
 
-### `sort()` and `sample()`
+#### Reference Card: Before releasing the report
 
-> [!warning]
-> Sorting can force a full in-memory load. Sampling is cheap after collection and helps with quick visuals.
+| Check | Evidence |
+| --- | --- |
+| Same inputs | Record the file version, sites and date boundaries |
+| Same population | Compare the saved extract count with the summed monthly counts |
+| Complete reporting period | Check all expected facility and month pairs for omissions and duplicates |
+| Same calculations | Compare selected groups with their source readings |
+| Reproducible run | Log settings, row counts, elapsed time and output paths |
 
-#### Reference Card: Ordering + quick checks
+From `02/demo`, the wearable report takes one configuration file.
 
-- **`sort([...])`**: global order, can break streaming
-- **`sample(n=..., shuffle=True)`**: take a subset after collect
-- **`estimated_size("mb")`**: quick size check on a DataFrame
-
-#### Code Snippet: Small sanity sample
-
-```python
-df = query.collect(engine="streaming")
-sample = df.sample(n=2000, shuffle=True).sort("timestamp")
-print(sample.estimated_size("mb"))
+```bash
+uv run python 03a_batch_report.py --config 03a_config.yaml
 ```
 
-### Streaming limits (when streaming won't help)
+Which nights count toward sensor coverage? Which have both measurements needed for a correlation?
 
-Streaming is powerful, but not magic. Some operations force large shuffles or require global state.
+## LIVE DEMO!!!
 
-Common “streaming-hostile” patterns:
-
-- Global sorts and “top-k” style operations that need to see all rows.
-- Many-to-many joins (or joins after a key exploded) that produce huge intermediate tables.
-- Some window functions / rolling calculations that need overlapping history.
-- Wide reshapes like pivots that increase the number of columns dramatically.
-
-When this happens:
-
-- Reduce columns early (projection), filter early (predicate), and aggregate to the target grain before joins.
-- Write intermediate outputs (Parquet) at stable checkpoints so you don’t recompute expensive steps.
-
-#### Reference Card: Lazy vs eager
-
-| Situation                             | Use eager when…            | Use lazy when…                         |
-| ------------------------------------- | -------------------------- | -------------------------------------- |
-| Notebook poke                         | You just need `.head()`    | You’re scripting a repeatable job      |
-| File size                             | File < 1 GB fits in RAM    | Files are globbed or already too large |
-| Complex UDF (Python per-row function) | Logic needs Python per row | You can rewrite as expressions         |
-| Joins/aggregations                    | Dimension table is tiny    | Fact table exceeds RAM                 |
-
-#### Code Snippet: Multi-source lazy join
-
-```python
-import polars as pl
-
-patients = pl.scan_parquet("data/patients/*.parquet").select(
-    ["patient_id", "age_group", "gender"]
-)
-
-labs = pl.scan_parquet("data/labs/*.parquet").filter(
-    pl.col("test_name") == "HbA1c"
-)
-
-query = (
-    labs.join(patients, on="patient_id", how="inner")
-        .group_by(["age_group", "gender"])
-        .agg(pl.mean("result_value").alias("avg_hba1c"))
-)
-
-result = query.collect(engine="streaming")
-```
-
-## LIVE DEMO
-
-See [`demo/02a_lazy_join.md`](./demo/02a_lazy_join.md) for the lazy-plan deep dive.
-
-## Building a Polars Pipeline
-
-![Data pipeline](media/xkcd_data_pipeline.png)
-
-Good pipelines make the flow obvious: inputs -> transforms -> outputs. The visuals below map to that flow.
-
-### Pipeline anatomy: inputs -> transforms -> outputs
-
-```mermaid
-flowchart LR
-    subgraph inputs["Inputs"]
-        config["config.yaml<br/>paths, filters, params"]
-        sources["Raw Files<br/>CSV / Parquet / glob"]
-    end
-
-    subgraph transforms["Transforms (Lazy)"]
-        scan["scan_*()<br/>build LazyFrame"]
-        filter["filter()<br/>predicate pushdown"]
-        select["select()<br/>projection pushdown"]
-        join["join()<br/>combine tables"]
-        agg["group_by().agg()<br/>aggregate"]
-    end
-
-    subgraph outputs["Outputs"]
-        parquet["Parquet<br/>downstream pipelines"]
-        csv["CSV<br/>quick inspection"]
-        logs["Logs<br/>row counts, timing"]
-    end
-
-    config --> scan
-    sources --> scan
-    scan --> filter --> select --> join --> agg
-    agg --> parquet
-    agg --> csv
-    agg --> logs
-```
-
-- **Inputs + config**: define what to scan, which columns to keep, and filter criteria.
-- **Transforms**: lazy expressions that stay pushdown-friendly—nothing executes until collect.
-- **Outputs + logs**: always emit both Parquet (for downstream) and CSV (for quick checks), plus row counts and timing for reproducibility.
-
-### Memory profile: streaming vs eager
-
-![Streaming keeps memory bounded](media/memory_plateau.svg)
-
-_Streaming stays bounded; eager loads can spike past RAM._
-
-### Monitor early runs
-
-![Resource monitoring dashboard](media/resource_monitor.png)
-
-_Optional: a real monitor helps confirm the memory curve above and catch runaway steps._
-
-![Workflow empathy](media/xkcd_workflow.png)
-
-Pipelines are as much about reproducibility and debugging as raw speed.
-
-Put the pieces together: start lazy, keep everything parameterized, and stream the final collect.
-
-### Checklist: from pandas crash to Polars pipeline
-
-- [ ] **Define inputs & outputs** in a config (`config/pipeline.yaml`) instead of hardcoding paths.
-- [ ] **Scan sources lazily** (`pl.scan_parquet`) and push filters (`pl.col("timestamp") >= ...`).
-- [ ] **Join dimensions** only after pruning columns so keys stay small.
-- [ ] **Collect with streaming** or `.sink_parquet()` to avoid loading giant tables into memory.
-- [ ] **Emit artifacts + logs** (row counts, durations) for reproducibility.
-
-### Methodology: config-driven pipeline
-
-- **Config-driven**: all file globs, filters, and output paths live in YAML.
-- **Three phases**: load (scan + cast) → transform (joins + groupby) → write artifacts.
-- **Artifacts**: always write both Parquet (for downstream pipelines) and CSV (for quick inspection).
-- **Sanity checks**: row counts, schema, and "does the output look plausible?" before you ship results.
-
-#### Code Snippet: yaml-driven pipeline
-
-```yaml
-# config/vitals_pipeline.yaml
-name: Vitals Summary Pipeline
-description: Aggregate patient vitals by facility and month
-
-inputs:
-  vitals:
-    path: "data/vitals/*.parquet"
-    columns: ["patient_id", "facility", "timestamp", "heart_rate", "bmi"]
-  encounters:
-    path: "data/encounters/*.parquet"
-    columns: ["patient_id", "facility", "encounter_date"]
-
-filters:
-  facilities: ["UCSF", "ZSFG"]
-  date_range:
-    start: "2024-01-01"
-    end: null  # no upper bound
-
-transforms:
-  - id: join_encounters
-    type: join
-    left: vitals
-    right: encounters
-    on: ["patient_id"]
-    how: inner
-  - id: aggregate
-    type: group_by
-    keys: ["facility", "year", "month"]
-    aggregations:
-      - column: heart_rate
-        function: mean
-        alias: avg_hr
-      - column: bmi
-        function: mean
-        alias: avg_bmi
-      - column: patient_id
-        function: count
-        alias: num_patients
-
-outputs:
-  parquet: "outputs/vitals_summary.parquet"
-  csv: "outputs/vitals_summary.csv"
-  log: "outputs/vitals_summary.log"
-
-settings:
-  engine: streaming
-  compression: zstd
-```
-
-```python
-# pipeline.py - loads config and executes
-import yaml
-import polars as pl
-from pathlib import Path
-
-def run_pipeline(config_path: str):
-    config = yaml.safe_load(Path(config_path).read_text())
-
-    # Load inputs as lazy frames
-    vitals = pl.scan_parquet(config["inputs"]["vitals"]["path"])
-    encounters = pl.scan_parquet(config["inputs"]["encounters"]["path"])
-
-    # Apply filters from config
-    facilities = config["filters"]["facilities"]
-    start_date = config["filters"]["date_range"]["start"]
-
-    query = (
-        vitals
-        .filter(pl.col("facility").is_in(facilities))
-        .filter(pl.col("timestamp") >= pl.datetime.fromisoformat(start_date))
-        .join(encounters, on="patient_id", how="inner")
-        .group_by(["facility", pl.col("timestamp").dt.year().alias("year"),
-                   pl.col("timestamp").dt.month().alias("month")])
-        .agg([
-            pl.mean("heart_rate").alias("avg_hr"),
-            pl.mean("bmi").alias("avg_bmi"),
-            pl.len().alias("num_patients"),
-        ])
-    )
-
-    result = query.collect(engine=config["settings"]["engine"])
-    result.write_parquet(config["outputs"]["parquet"])
-    result.write_csv(config["outputs"]["csv"])
-    return result
-```
-
-![Datacenter scale](media/xkcd_datacenter.png)
-
-The same flow scales up; the orchestration just gets bigger.
-
-#### Reference Card: Pipeline ergonomics
-
-| Task                   | Command                                                   | Why                         |
-| ---------------------- | --------------------------------------------------------- | --------------------------- |
-| Run script with config | `uv run python pipeline.py --config config/pipeline.yaml` | Keeps datasets swappable    |
-| Monitor usage          | `htop`, `psrecord pipeline.py`                            | Catch runaway memory early  |
-| Benchmark modes        | `hyperfine 'uv run pipeline.py --engine streaming' ...`   | Compare eager vs streaming  |
-| Validate outputs       | `pl.read_parquet(...).describe()`                         | Confirm schema + row counts |
-| Archive artifacts      | `checksums.txt`, `manifest.json`                          | Detect drift later          |
-
-#### Code Snippet: CLI batch skeleton
-
-```python
-import argparse
-import logging
-import polars as pl
-from pathlib import Path
-
-logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
-
-parser = argparse.ArgumentParser(description="Generate vitals summary")
-parser.add_argument("--input", default="data/vitals_*.parquet")
-parser.add_argument("--output", default="outputs/vitals_summary.parquet")
-parser.add_argument("--engine", choices=["streaming", "auto"], default="streaming")
-args = parser.parse_args()
-
-query = (
-    pl.scan_parquet(args.input)
-    .filter(pl.col("timestamp") >= pl.datetime(2023, 1, 1))
-    .group_by("patient_id")
-    .agg([
-        pl.len().alias("num_measurements"),
-        pl.median("heart_rate").alias("median_hr"),
-    ])
-)
-
-result = query.collect(engine=args.engine)
-Path(args.output).parent.mkdir(parents=True, exist_ok=True)
-result.write_parquet(args.output)
-logging.info("Wrote %s rows to %s", result.height, args.output)
-```
-
-## LIVE DEMO
-
-See [`demo/03a_batch_report.md`](./demo/03a_batch_report.md) for a config-driven batch run with validation checkpoints.
+[Audit the configured report in Colab](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/02/demo/03a_batch_report.ipynb) · [Local command and setup](BONUS.md)
