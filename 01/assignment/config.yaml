@@ -1,7 +1,10 @@
-# Configuration for Assignment 01 - Part 2c
-
 data:
   input_file: "data/patient_intake.csv"
+  other_batches:
+    - "data/patient_intake_missing_height.csv"
+    - "data/patient_intake_bad_values.csv"
+
+required_columns: [patient_id, weight_kg, height_cm, age, fasting_glucose_mg_dl]
 
 bounds:
   weight_kg:
@@ -14,8 +17,4 @@ bounds:
     min: 0
     max: 110
 
-bmi_thresholds:
-  underweight: 18.5
-  normal: 25
-  overweight: 30
-  # Obese is > overweight threshold
+report_cutoffs: [30, 28]

@@ -23,7 +23,7 @@ Weekly assignments are pass/fail. The separate [final project](project/) is open
 
 | Week | Question | Practice | Weekly assignment |
 | --- | --- | --- | --- |
-| [01 · Debugging](01/) | Why did the intake count change? | Reproduce and configure a run, validate and log inputs, lint and debug code | [Reliable intake notebooks](https://github.com/christopherseaman/datasci_223/blob/main/01/assignment/README.md) |
+| [01 · Debugging](01/) | Why did the intake count change? | Reproduce and configure a run, validate and log inputs, lint and debug code | [The Case of the Forty Patients](https://github.com/christopherseaman/datasci_223/blob/26-review/01/assignment/README.md) |
 | [02 · Polars](02/) | How can we audit a wearable feed as it grows? | Estimate memory, scan and stream Parquet, check joins, configure reports | [Site-level EHR report](https://github.com/christopherseaman/datasci_223/blob/main/02/assignment/README.md) |
 | [03 · SQL](03/) | Does sales revenue survive a join? | Inspect row grain, calculate totals, rank genres within markets | [SQL Murder Mystery](https://github.com/christopherseaman/datasci_223/blob/main/03/assignment/README.md) |
 | [04 · Natural language processing](04/) | Which passage supports an answer? | Preserve meaningful tokens, extract names and dates, rank passages | [The Red-Headed League](https://github.com/christopherseaman/datasci_223/blob/main/04/assignment/README.md) |

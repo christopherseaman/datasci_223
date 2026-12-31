@@ -1,24 +1,31 @@
 # Assignment 01 checks
 
-Run `python check_assignment.py` from the assignment folder or run the last cell in `03b_debug_notebook.ipynb`. Each check reports which saved result needs attention. GitHub Actions reads the same files. The checks use the supplied synthetic intake as their reference.
+Run `python3 check_assignment.py` in your activated environment, even partway through the case. Use `--local-checks` to work offline. The terminal, notebook and push workflow give feedback on saved results. Instructors run the course checks independently. Each of the eight checks is pass/fail.
 
-## Save the run evidence
+Save all five files alongside `MYSTERY.ipynb`. Use CSV headers and `index=False`. Row order, column order and equivalent numeric formats are flexible.
 
-Paste each output under its heading in [run_evidence.md](run_evidence.md). Code fences are optional.
+| File | Columns or contents | What passes |
+| --- | --- | --- |
+| `processed_email.txt` | One 64-character hexadecimal value | The file from `01_process_email.py` has the expected format. The instructor verifies identity separately. |
+| `batch_audit.csv` | `source,decision,field,reason,invalid_rows,held_rows` | One decision per input filename, using the first failed check and the counts below. |
+| `cutoff_summary.csv` | `cutoff,count_above` | One row per YAML cutoff. Round each BMI to one decimal before counting values strictly above that cutoff. |
+| `review_queue.csv` | `patient_id,glucose_mg_dl,age,review_band,priority_score` | Four checks cover membership, source measurements, bands and scores. |
+| `corrections.csv` | `patient_id,action` | One row per changed ID. Use `add` for someone only in your saved queue and `remove` for someone only in the draft. |
 
-| Heading | Output to copy |
-| --- | --- |
-| `## 02a logging` | The three `INFO:` lines for rows loaded, BMI calculation starting, and the count above 30. Leave out names and IDs. |
-| `## 02b validation` | The final `ValueError:` line from each malformed intake run. The missing-height run names the absent field. The bad-values run names a measurement outside its bounds. |
-| `## 02c config` | The `High-risk patients` summary line at cutoff 30, followed by the same line at cutoff 29.2. |
-| `## 03a BMI script` | The four BMI lines printed by the repaired script, one per patient. |
+## Batch decisions
 
-## Completion contract
+Use the filename without `data/` for `source`. Check required columns first, then each configured range in order. Both endpoints are allowed.
 
-| Artifact | Complete when |
-| --- | --- |
-| `processed_email.txt` | The file contains one 64-character hexadecimal value. The instructor checks roster identity separately. |
-| `run_evidence.md` | All four sections show the requested run results. Restore the supplied input path and YAML settings after collecting the output. |
-| `review_queue.csv` | The five columns in the handout hold all 40 eligible patients, one row per patient, with the supplied measurements, correct bands, and scores. Row and column order are flexible. |
+| Decision | Field | Reason | Invalid rows | Held rows |
+| --- | --- | --- | --- | --- |
+| `release` | blank | `ok` | 0 | 0 |
+| `hold` | First missing field | `missing_column` | blank | Whole file |
+| `hold` | First field with invalid values | `out_of_bounds` | Number of invalid values in that field | Whole file |
 
-The checker reads these artifacts. A fresh Restart and Run All confirms that your notebook can recreate the queue.
+Leave blank cells empty. A missing column prevents you from measuring the number of individual invalid values.
+
+## Review queue
+
+Include each eligible patient exactly once. Copy `fasting_glucose_mg_dl` into `glucose_mg_dl` and preserve the patient's age. Use `review` for 100 up to but excluding 126 and `priority_review` from 126 up. Omit values below 100. Compute `priority_score` as `round(glucose - 100 + age * 0.5, 1)`.
+
+Read the saved queue back before comparing it with the draft. The corrections check uses your saved IDs, so a single selection mistake needn't also count as a comparison mistake.

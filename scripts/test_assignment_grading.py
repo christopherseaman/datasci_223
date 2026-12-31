@@ -3,12 +3,12 @@
 import csv
 import json
 import os
-from pathlib import Path
 import sqlite3
 import subprocess
 import sys
 import tempfile
 import unittest
+from pathlib import Path
 
 if __package__:
     from . import export_assignment
@@ -31,6 +31,16 @@ class AssignmentGradingTest(unittest.TestCase):
                 course = ROOT / (entry["source"] + "_checks")
                 config = json.loads((export / "checks.json").read_text())
                 self.assertEqual(config["week"], week)
+                self.assertEqual(config["ref"], entry.get("checks_ref", "main"))
+                if week == "01":
+                    for name in (".python-version", "pyproject.toml", "uv.lock", "draft_queue.csv", "config.yaml"):
+                        self.assertTrue((export / name).is_file(), name)
+                    self.assertEqual([p.name for p in export.glob("*.ipynb")], ["MYSTERY.ipynb"])
+                    for name in ("run_evidence.md", "batch_audit.csv", "cutoff_summary.csv",
+                                 "review_queue.csv", "corrections.csv"):
+                        self.assertFalse((export / name).exists(), name)
+                else:
+                    self.assertTrue((export / "requirements.txt").is_file())
                 for name in ("check_assignment.py", *config["files"]):
                     self.assertFalse((export / name).is_symlink())
                     self.assertEqual((export / name).read_bytes(), (course / name).read_bytes())
@@ -45,7 +55,7 @@ class AssignmentGradingTest(unittest.TestCase):
             export_assignment.export_assignment("03", folder)
             env = dict(os.environ, DS223_CHECKS_URL=Path(tmp).as_uri(), DS223_LOCAL_CHECKS="")
             cmd = [sys.executable, "-I", "check_assignment.py", "--json"]
-            blank = subprocess.run(cmd, cwd=folder, capture_output=True, env=env)
+            blank = subprocess.run(cmd, cwd=folder, capture_output=True, env=env, check=False)
             self.assertEqual(blank.returncode, 1)
             self.assertEqual(json.loads(blank.stdout)["score"], 0)
             with sqlite3.connect(folder / "sql-murder-mystery.db") as db:

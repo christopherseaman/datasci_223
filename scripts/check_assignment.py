@@ -5,15 +5,15 @@ from __future__ import annotations
 import argparse
 import json
 import os
-from pathlib import Path
 import runpy
 import tempfile
 import urllib.request
+from pathlib import Path
 
 # In the course tree this launcher is shared by all weeks. Exported handouts
 # carry a regular copy beside the corresponding rules and trusted fixtures.
 HERE = Path(__file__).absolute().parent
-COURSE = "https://raw.githubusercontent.com/christopherseaman/datasci_223/main"
+COURSE = "https://raw.githubusercontent.com/christopherseaman/datasci_223"
 
 
 def load_rules(folder):
@@ -40,7 +40,8 @@ def report(submission_dir, local=False):
         return grade_submission(submission_dir, load_rules(folder)), "Local checks."
     if not local and not os.getenv("DS223_LOCAL_CHECKS"):
         config = json.loads(manifest.read_text(encoding="utf-8"))
-        url = os.getenv("DS223_CHECKS_URL", f"{COURSE}/{config['week']}/assignment_checks")
+        base = f"{COURSE}/{config.get('ref', 'main')}/{config['week']}/assignment_checks"
+        url = os.getenv("DS223_CHECKS_URL", base)
         # The temporary set stays separate from student work. Check that all
         # files work together before relying on the new rules.
         with tempfile.TemporaryDirectory() as tmp:

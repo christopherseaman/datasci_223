@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """
-Assignment 01 Part 3a: Debug BMI Health Risk Calculator
+Optional debugging practice with a synthetic BMI calculator
 
 This script has THREE bugs to find and fix using VS Code debugger.
 Use breakpoints, Variables panel, Watch expressions, and Debug Console.
 
-Add comments explaining each fix when you're done.
+Check the first BMI and the number of patients after each repair.
 """
 
 

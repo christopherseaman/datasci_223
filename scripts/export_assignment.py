@@ -1,15 +1,12 @@
-#!/usr/bin/env python3
 """Export one student assignment into a new local directory."""
 
-from argparse import ArgumentParser
 import json
-from pathlib import Path
 import shutil
 import sqlite3
-
+from argparse import ArgumentParser
+from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-COMMON = ("README.md", "requirements.txt")
 REFERENCE_FILES = {
     "05": ("_reference_labels.npz",),
     "10": ("trusted_inputs/events.csv", "trusted_inputs/roster.csv", "trusted_inputs/timings.csv"),
@@ -17,17 +14,15 @@ REFERENCE_FILES = {
 }
 STUDENT_FILES = {
     "01": (
-        "run_evidence.md",
+        ".gitignore",
+        ".python-version",
+        "pyproject.toml",
+        "uv.lock",
         "01_process_email.py",
-        "02a_logging.ipynb",
-        "02a_logging.md",
-        "02b_validation.ipynb",
-        "02b_validation.md",
-        "02c_config_driven.ipynb",
-        "02c_config_driven.md",
         "03a_debug_script.py",
-        "03b_debug_notebook.ipynb",
-        "03b_debug_notebook.md",
+        "MYSTERY.ipynb",
+        "MYSTERY.md",
+        "draft_queue.csv",
         "config.yaml",
         "data/patient_intake.csv",
         "data/patient_intake_bad_values.csv",
@@ -89,8 +84,12 @@ def cleared_notebook(path):
 
 
 def export_assignment(week, destination):
-    assignment = ROOT / week / "assignment"
-    sources = [assignment / entry for entry in (*COMMON, *STUDENT_FILES[week])]
+    entries = json.loads((ROOT / "assignments.json").read_text())["assignments"]
+    entry = {item["number"]: item for item in entries}[week]
+    assignment = ROOT / entry["source"]
+    sources = [assignment / name for name in ("README.md", *STUDENT_FILES[week])]
+    if "uv.lock" not in STUDENT_FILES[week]:
+        sources.append(assignment / "requirements.txt")
     checks = assignment.with_name("assignment_checks")
     files = ("_value_checks.py", *REFERENCE_FILES.get(week, ()))
     # Preserve the original SQL mystery. Supply its grading instructions only in the export.
@@ -114,6 +113,7 @@ def export_assignment(week, destination):
             if connection.execute("SELECT 1 FROM solution LIMIT 1").fetchone():
                 raise ValueError(f"The starter database already contains a solution submission: {database}")
 
+    manifest = {"week": week, "files": files, "ref": entry.get("checks_ref", "main")}
     destination.mkdir()
     for source in sources:
         target = destination / source.relative_to(assignment)
@@ -126,9 +126,7 @@ def export_assignment(week, destination):
         target = destination / name
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, target)
-    (destination / "checks.json").write_text(
-        json.dumps({"week": week, "files": files}, indent=2) + "\n", encoding="utf-8"
-    )
+    (destination / "checks.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
     (destination / "checks-requirements.txt").write_text(
         requirements.read_text(encoding="utf-8") if requirements.exists() else "", encoding="utf-8"
     )
