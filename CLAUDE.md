@@ -40,9 +40,9 @@ Applied Data Science with Python course materials (UCSF DataSci 223, Spring 2025
 - **Primary goal**: students should be able to read/scan the lecture and understand concepts on first exposure.
 - **Beginner-friendly**: avoid jargon; define terms when introduced. Build knowledge incrementally.
 - Explain ideas with diagrams, screenshots, worked tables, and actual outputs throughout the lecture. Put the visual beside the explanation it supports.
-- **Content balance**: each major topic should blend conceptual foundations, reference material, practical examples, and hands-on demos.
-- **Tone**: professional and clear; informal/fun is fine, but not a script. The lecturer speaks *to* the content; the content itself should not read like speaking notes.
-- Place a relevant comic or visual joke in each block. Use short jokes between related sections and keep explanations clear. Use each xkcd comic once across DataSci 223 and 217.
+- Lectures explain methods, why they matter, best practices and common mistakes. Give the result and explain the cause beside each short example.
+- Write clear, dense, informal prose with room for a good joke. Keep lectures free of vignettes, narration and questions for the room. Stakeholder requests and runnable investigations belong in demos. Speaking prompts belong in `NOTES.md`.
+- Spread relevant comics and visual jokes across each block. Keep them visible beside the concepts they illustrate. Use each xkcd comic once across DataSci 223 and 217.
 - Order topics by what students need to understand. For example, a classifier can rank cases before anyone chooses a threshold. Moving the threshold then shows why catching more cases can also produce more false alarms. Group alternative methods around the question they answer. Choose the clearest example for each concept, even when that changes the dataset, story, or code.
 - Teach daily methods and required assignment concepts in the main lecture. Put specialized alternatives and advanced theory in the lecture’s `BONUS.md`.
 - **No time estimates**: do not include time cues/estimates for sections, demos, or assignments.
@@ -52,7 +52,7 @@ Applied Data Science with Python course materials (UCSF DataSci 223, Spring 2025
 - Title is a single `# Title` heading; main sections use `##`, subsections `###`/`####` (never bolded fake headings).
 - Prefer concise bullets over long prose with 4-space indents for nesting.
 - Each major section should usually include:
-  - a short explanation of the question this method answers, adapted from prior lectures where useful (`refs/lectures_25/` and `refs/lectures_24/`)
+  - a short explanation of the method and when to use it, adapted from prior lectures where useful (`refs/lectures_25/` and `refs/lectures_24/`)
   - a diagram, worked table, or actual output that explains the concept
   - a `### Reference Card: ...` table
   - a short `### Code Snippet: ...`
