@@ -13,7 +13,7 @@ jupyter:
 
 # Demo 1. Did we run the same report?
 
-Maya got ten names on Friday. Today a colleague got eleven from the same synthetic intake. Can a change in settings explain the difference?
+Maya got ten names on Friday. A colleague got ten again from the synthetic intake. Before comparing names, test how much difference a one-year change to the age cutoff would make.
 
 Run the cells from the top. If Colab asks for a restart after installation, restart and run again.
 

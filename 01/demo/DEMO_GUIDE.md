@@ -2,7 +2,7 @@
 
 Maya's clinic needs a follow-up list it can reproduce. Start each notebook at the top in Colab or use the [local VS Code setup](01_setup_resources.md). If Colab requests a restart after installing packages, restart and run from the top. The notebooks download missing synthetic inputs automatically.
 
-## Demo 1. Why did the count change?
+## Demo 1. Would the count change?
 
 [Reproduce the intake in Colab](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/01/demo/01a_reproduce_intake.ipynb)
 
