@@ -1,9 +1,12 @@
-# Configuration for Demo 2: Patient Data Cleaning
+# Maya's synthetic intake report
 
 # Data paths (relative to demo directory)
 data:
   input_file: "data/patient_intake.csv"
-  output_dir: "output"
+
+# Report rules use strict >. Compare counts without changing category labels.
+age_cutoff: 65
+report_cutoffs: [30, 29.2]
 
 # Schema validation
 required_columns:
@@ -30,7 +33,7 @@ bmi_thresholds:
   underweight: 18.5
   normal: 25
   overweight: 30
-  # The upper category starts at this value. The report count uses strict >.
+  # The upper category includes its lower boundary.
 
 # Logging configuration
 logging:
