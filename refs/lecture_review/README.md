@@ -1,6 +1,6 @@
 # DataSci 223 lecture review
 
-Keep the current lecture order and use familiar examples from DataSci 217 to introduce new decisions. In 217, students learn how a classification threshold affects missed cases and false alarms. In 223, which classifier catches more cases if staff can review only two records?
+DataSci 217 is the prerequisite. Students can already compare classifiers using ROC AUC. In 223, two models tie on AUC but send different patients for review. Which one should a clinic use when staff can read only two records?
 
 The recommendations refer to the [lecture sources at dc54a61](https://github.com/christopherseaman/datasci_223/tree/dc54a61). Each lecture page pairs the content review with suggested passages, figures and links from the course collection. Comic previews show a line from the current lecture, the proposed strip and a question that returns to the example.
 
@@ -10,17 +10,17 @@ The recommendations refer to the [lecture sources at dc54a61](https://github.com
 
 | Lecture | Keep | What 223 adds | Lines | Words |
 | --- | --- | --- | ---: | ---: |
-| <span id="lecture-01"></span>[01 · Debugging](01.md)<br>[Materials](01.md#materials) · [Comics](01.md#comic-previews) | YAML, tests and debugger screenshots | Repeat 217’s BMI calculation with height in centimetres. A passing input check still lets a unit error through. | 845 | 3,696 |
+| <span id="lecture-01"></span>[01 · Debugging](01.md)<br>[Materials](01.md#materials) · [Comics](01.md#comic-previews) | YAML, tests and debugger screenshots | Trace an age check that crashes after column validation succeeds. Which test would catch the original fault? | 845 | 3,696 |
 | <span id="lecture-02"></span>[02 · Polars](02.md)<br>[Materials](02.md#materials) · [Comics](02.md#comic-previews) | the laptop memory problem | Read the plan before loading data. Explain why five columns are needed to return four. | 807 | 3,532 |
-| <span id="lecture-03"></span>[03 · SQL](03.md)<br>[Materials](03.md#materials) · [Comics](03.md#comic-previews) | the reference cards and Python connection | Compare pandas and SQL on missing IDs. Show how two qualifying groups can mean 19 visits. | 1,244 | 5,354 |
+| <span id="lecture-03"></span>[03 · SQL](03.md)<br>[Materials](03.md#materials) · [Comics](03.md#comic-previews) | the reference cards and Python connection | Separate missing lab tests from missing results. Why does one patient appear twice in the cohort? | 1,244 | 5,354 |
 | <span id="lecture-04"></span>[04 · Text analysis](04.md)<br>[Materials](04.md#materials) · [Comics](04.md#comic-previews) | the clinical notes and term heatmap | Start with a phrase search that finds a denial. Test which words disappear when the vocabulary changes. | 898 | 4,728 |
 | <span id="lecture-05"></span>[05 · Classification](05.md)<br>[Materials](05.md#materials) · [Comics](05.md#comic-previews) | the four ROC scores and model survey | Compare two classifiers with equal AUC. Switch from two reviews to four and the winner changes. | 903 | 5,188 |
-| <span id="lecture-06"></span>[06 · Neural networks](06.md)<br>[Materials](06.md#materials) · [Comics](06.md#comic-previews) | the weather parable, curves and misclassified digits | Open up 217’s Keras fit with one PyTorch update. Can a loss history recover the best weights? | 752 | 5,519 |
+| <span id="lecture-06"></span>[06 · Neural networks](06.md)<br>[Materials](06.md#materials) · [Comics](06.md#comic-previews) | the weather parable, fits and misclassified digits | Follow a weight through a PyTorch update. What needs saving to recover an earlier model? | 752 | 5,519 |
 | <span id="lecture-07"></span>[07 · Transformers](07.md)<br>[Materials](07.md#materials) · [Comics](07.md#comic-previews) | attention, search and prompting | Build one attention row from familiar array operations. Show why a decoder cannot use a later word. | 607 | 3,724 |
 | <span id="lecture-08"></span>[08 · LLM applications](08.md)<br>[Materials](08.md#materials) · [Comics](08.md#comic-previews) | literature search and the agent loop | Let the model choose the next action within a fixed budget. Trace a missing paper from search to citation. | 757 | 4,173 |
 | <span id="lecture-09"></span>[09 · Vision](09.md)<br>[Materials](09.md#materials) · [Comics](09.md#comic-previews) | transfer learning, boxes and masks | Show how a correct shape can hide scrambled colors. Compare frozen and adapted models on the same patients. | 828 | 5,161 |
 | <span id="lecture-10"></span>[10 · Experiments](10.md)<br>[Materials](10.md#materials) · [Comics](10.md#comic-previews) | the guest lecture and launch decision | Reassign the five aspirin cases. Why do three of ten random assignments reverse the effect? | 404 | 2,262 |
-| <span id="lecture-11"></span>[11 · Visualization](11.md)<br>[Materials](11.md#materials) · [Comics](11.md#comic-previews) | the clinic audit | Link each clinic to its weekly detail. Distinguish the range due to missing records from a sampling interval. | 135 | 1,593 |
+| <span id="lecture-11"></span>[11 · Visualization](11.md)<br>[Materials](11.md#materials) · [Comics](11.md#comic-previews) | the clinic audit | [Compare three directions](11.md#three-directions-for-lecture-11) for showing ranks, comparing the same week or exploring missing outcomes. | 135 | 1,593 |
 
 `wc */lecture_*.md` counts **8,180 lines and 44,930 words** across the 11 Markdown files. That includes headings, table cells, Markdown syntax, image descriptions, code and output. Lecture 10 also has a separate [guest slide deck](../../10/media/ab_testing_lecture.pdf).
 
@@ -45,7 +45,7 @@ For the optional local workflow, supply `.python-version` containing `3.13`, a `
 
 Six lectures contain 15 direct `pip install` examples. Replace the repeated setup in [01](01.md#which-python-ran-the-code), then distinguish required packages from optional tools in [03](03.md#python-and-pandas), [04](04.md#python-and-pandas), [05](05.md#project-packages), [07](07.md#project-packages) and [08](08.md#project-packages).
 
-[Lecture 02](02.md#python-and-pandas) can compare memory use for two ways of storing the same text. [Lecture 11](11.md#python-and-pandas) can show the difference between a clinic reporting zero visits and one sending no records.
+[Lecture 02](02.md#python-and-pandas) can compare memory use for two ways of storing the same text. [Lecture 11](11.md#python-and-pandas) needs distinct marks for zero misses and missing observations.
 
 <span id="which-changes-matter-most"></span>
 
@@ -59,18 +59,18 @@ Six lectures contain 15 direct `pip install` examples. Replace the repeated setu
 
 ## Where 223 builds on 217
 
-Students arrive with [data checks](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/05/README.md?plain=1#L985), [model comparisons](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/10/README.md?plain=1#L685) and [a way to test a claim](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/11/README.md?plain=1#L248). The lecture reviews use that preparation in three ways.
+Use familiar skills directly. A reminder belongs where a new application changes the answer students might expect.
 
-* **Let students predict a familiar result first.** In [01](01.md#length-and-emphasis), the same patient should still have a BMI of 22.9. In [03](03.md#coverage-and-order), three visits still represent two patients. Save the commands for reference and use the discrepancies to teach debugging and SQL.
-* **Test where a familiar method stops working.** A join can preserve the patient count while [changing the mean heart rate](02.md#can-the-patient-count-be-right-and-the-mean-wrong). A phrase match can retrieve [a denial](04.md#what-a-vocabulary-cutoff-changes). Two classifiers can have [identical AUC](05.md#when-equal-auc-hides-a-different-choice) and send different patients for review.
-* **Use the same question across applications.** Which observations are missing? A paper may disappear [between retrieval and the prompt](08.md#where-did-the-second-paper-go). A late enrollment leaves [an incomplete outcome](10.md#read-the-actual-experiment). A clinic ranking can change when [unknown outcomes enter the calculation](11.md#give-two-similar-marks-different-meanings).
-
+* [Column checks](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/05/README.md?plain=1#L985) can succeed even when [two headers become identical](01.md#why-the-age-check-fails). A regression test should catch the fault where it first appears.
+* [Grouped counts](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/08/README.md?plain=1#L182) take on a new meaning [after a left join](03.md#count-what-survived-a-join). A patient can contribute one row, zero tests and zero results.
+* [Model comparison](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/10/README.md?plain=1#L685) becomes a decision about [scarce review slots](05.md#when-equal-auc-hides-a-different-choice). Apply the same constraint when [several images belong to one patient](09.md#separate-three-kinds-of-evaluation).
+* [Linked highlighting](https://github.com/christopherseaman/datasci_217/blob/a1c822c941ddf9f7251f6d71055b8ef3486973e8/08/README.md?plain=1#L139) lets students find existing observations. A [scenario slider](11.md#let-readers-vary-an-assumption) lets a reader explore a quantity that was never measured.
 
 ### Why keep lectures 07 through 09 in this order?
 
-[06](06.md#one-framework-several-decisions) turns the Keras example from 217 into a look inside training. Keep embeddings and convolution together here. [07](07.md#fix-the-worked-attention-example) can then ask how the same starting vector for “pain” changes after “reports” or “denies.”
+[06](06.md#one-framework-several-decisions) separates calculating a gradient from updating a weight. It also introduces embedding lookup and convolution. [07](07.md#fix-the-worked-attention-example) can then ask how the same starting vector for “pain” changes after “reports” or “denies.”
 
-[08](08.md#teach-the-harness-through-an-actual-decision) uses those notes to test whether an application preserves the evidence. A missing excerpt calls for checking the search and the assembled request. When the evidence is present, compare better instructions and examples before considering fine tuning.
+[08](08.md#teach-the-harness-through-an-actual-decision) checks whether an application preserves the evidence. A missing excerpt calls for checking the search and the assembled request. When the evidence is present, compare clearer instructions and examples before considering fine tuning.
 
 DataSci 224 places [convolution and transfer](../Datsci224_2026/Week8/week8.pdf) between [neural networks](../Datsci224_2026/Week7/week7.pdf) and [attention](../Datsci224_2026/Week9/week9.pdf). Students may take 224 concurrently in a future year. Keeping [vision in 09](09.md) lets 223 teach convolution in 06 and attention in 07 first. Students can then compare a filter moving across pixels with attention across image patches.
 
@@ -81,8 +81,8 @@ Start with one change per lecture. Each link jumps to the suggested example and 
 
 | Lecture | What to borrow | What students would see |
 | --- | --- | --- |
-| [01 · Debugging](01.md#inspect-the-two-responses) | The weather responses from *A Guide to Debugging Python Code* | The same missing field error has two causes. One city uses a different name. The other omits the value. |
-| [02 · Polars](02.md#count-readings-or-values) | The repeated value in DataCooker’s time series slides | Two equal readings one minute apart. Counting unique values loses an observation. |
+| [01 · Debugging](01.md#find-the-smallest-failure) | The Debugging Book’s input reduction technique | Two headers reproduce the naming collision without exposing patient rows. |
+| [02 · Polars](02.md#why-read-five-columns-to-return-four) | Polars’ query optimization guide | The scan needs a column to filter records even though it disappears from the result. |
 | [03 · SQL](03.md#keep-everyone-in-the-cohort) | Emily Tang’s claims tables | Two people vanish when a date condition moves from the join to the filter. |
 | [04 · Text](04.md#a-symptom-with-no-column) | Sebastian Raschka’s vocabulary example | A fourth note mentions nausea. None of the six columns can record the symptom. |
 | [05 · Classification](05.md#a-column-of-noise-can-look-important) | Jean Feng’s Titanic example | A random column looks important until students shuffle it on unseen cases. |
