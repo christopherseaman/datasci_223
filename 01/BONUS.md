@@ -1,129 +1,131 @@
 # Week 01 BONUS: tools for the curious
 
-The lecture’s core route is deliberately short: reproduce, enforce the contract, then debug the bad age value. These notes preserve useful alternatives without making students choose among five workflows during their first investigation.
+Two headers walk into a cleaner. One name walks out. Follow the collision in VS Code or a terminal.
 
-## Shell and Git refresher
+## Optional local setup with uv
 
-Use the shell when the action should be repeatable and visible in a terminal:
+**Starting from an existing project?** Find the folder containing `.python-version`, `pyproject.toml` and `uv.lock`. Run `uv sync` there to rebuild its environment. Keep those three files in Git.
 
-```bash
-pwd
-ls -la
-git status
-git diff -- 01/assignment
-```
-
-The small Git loop is `status → add → commit → push`. A branch gives Maya a reviewable correction when the intake cleaner accepts a blank height:
+**Starting from scratch?** Open an empty folder in VS Code. These Bash commands use the DataSci 217 setup for Python 3.13, pandas and YAML.
 
 ```bash
-git switch -c fix-intake-height
-git add 01/assignment/02b_validation.ipynb
-git commit -m "fix: reject incomplete intake rows"
-git push -u origin fix-intake-height
+uv python pin 3.13
+uv init --bare
+uv venv --seed
+source .venv/bin/activate
+uv add pandas==3.0.5 pyyaml python-dotenv
+uv add --dev pytest ruff
 ```
 
-Check the staged diff before sharing it. In Markdown, use one `#` title, real `##` sections, fenced code blocks, and relative image links. The [GitHub Hello World](https://docs.github.com/en/get-started/start-your-journey/hello-world) and [Markdown tutorial](https://www.markdownguide.org/basic-syntax/) are useful references.
-
-## A second configuration channel: `.env`
-
-YAML is appropriate for the assignment’s paths and thresholds. Environment variables are better for machine-specific or secret values, provided the file is ignored by Git:
+WSL uses the Bash command above. In Windows PowerShell, activate with `.\.venv\Scripts\Activate.ps1`. The `uv run` commands also work without activation.
 
 ```bash
-# .env — never commit real credentials
-API_KEY=replace-locally
-LOG_LEVEL=INFO
+uv run python3 -c "import sys, pandas as pd; print(sys.executable, sys.version.split()[0], pd.__version__)"
 ```
 
-```python
-import os
-from dotenv import load_dotenv
+Expect a path inside `.venv`, Python 3.13.x and pandas 3.0.5. In VS Code, use **Python: Select Interpreter** for scripts. For notebooks, use **Select Kernel** separately and compare `sys.executable`.
 
-load_dotenv()
-log_level = os.getenv("LOG_LEVEL", "INFO").upper()
-```
+## Shell, Git and notebook shortcuts
 
-Do not put patient identifiers, tokens, or passwords in notebooks, logs, screenshots, or committed YAML. Configuration changes behavior; it does not make a secret safe.
+| Question | Where to look |
+| --- | --- |
+| Which folder did I open? | `pwd` and `ls -la` in Bash, `%pwd` and `%ls` in Jupyter |
+| What changed in this repository? | `git status --short` lists files. `git diff` shows unstaged edits. |
+| What will my next commit include? | `git diff --staged` after adding the files you chose |
+| Can I try the script in a notebook? | `%run intake.py` runs it from the kernel’s working directory. Restart and Run All afterward to check for hidden state. |
 
-## Jupyter magics and shell escape hatches
+For a refresher, see [GitHub Hello World](https://docs.github.com/en/get-started/start-your-journey/hello-world) and the [Markdown tutorial](https://www.markdownguide.org/basic-syntax/).
 
-These commands are convenient while exploring, but they make a notebook less portable when they silently depend on a particular directory or installed package:
+## Environment files and logging
 
-```python
-%pwd
-%timeit [x**2 for x in range(1000)]
-!ls data
-%run helper.py
-```
+Keep shared paths and thresholds in YAML. For a local logging preference, add `.env` and `.venv/` to `.gitignore`. Save `LOG_LEVEL=DEBUG` in a file named `.env`. The file is plain text. Keep credentials and patient data out of shared files, logs and screenshots.
 
-Prefer a declared requirements file and ordinary Python for the final workflow. If a notebook uses a shell command, show the expected working directory and make the input path explicit.
-
-## Logging and exception policy
-
-`print()` is excellent for the first observation. Logging becomes useful when a script has multiple stages or needs selectable detail:
+Save this example as `intake.py` beside `.env`. This version logs all the synthetic headers together so you can see the collision. The lecture's version identifies just the conflicting pair.
 
 ```python
 import logging
 import os
 
-level = os.getenv("LOG_LEVEL", "INFO").upper()
-logging.basicConfig(level=getattr(logging, level),
-                    format="%(levelname)s:%(message)s")
-logging.info("Loaded %d rows", len(df))
+
+def normalize_column_name(name):
+    return name.strip().lower().replace(" ", "_")
+
+
+def clean_headers(headers):
+    cleaned = [normalize_column_name(name) for name in headers]
+    logging.getLogger("intake").debug("Cleaned headers: %s", cleaned)
+    if len(set(cleaned)) < len(cleaned):
+        raise ValueError(f"Duplicate name after cleaning {headers}")
+    return cleaned
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO").upper())
+    clean_headers(["patient_id", "Age", "age"])
 ```
 
-Raise a specific error when the caller cannot safely continue. Catch only errors you can recover from:
-
-```python
-from pathlib import Path
-
-def read_lines(path: str) -> list[str]:
-    source = Path(path)
-    if not source.exists():
-        raise FileNotFoundError(f"Missing input: {source}")
-    return source.read_text().splitlines()
-```
-
-Do not log names or row-level values from real health data. Counts, column names, and a sanitized reason are usually enough.
-
-## Linters and formatters
-
-Ruff can catch an unused import or typo before a run reaches the debugger:
+With `LOG_LEVEL` unset in your shell, compare the two runs.
 
 ```bash
-uv run ruff check 01/assignment
-uv run ruff format --check 01/assignment
+uv run python3 intake.py
+uv run --env-file .env python3 intake.py
 ```
 
-Use the editor’s Problems panel as a hint, not as a substitute for execution. A formatter changes presentation; pytest and a fresh Run All establish behavior.
+Both raise `ValueError`. Only the second shows `DEBUG:intake:Cleaned headers: ['patient_id', 'age', 'age']` before the traceback. The `intake` logger reveals the duplicate before the check fails.
 
 ## VS Code launch settings and logpoints
 
-The Python extension supplies a default interpreter and run action. A project launch configuration is useful when the script needs stable arguments or environment variables:
+Save this as `.vscode/launch.json` in the new folder. For an existing launch file, add just the entry inside `configurations`. The Python Debugger extension uses your selected interpreter. Here `cwd` sets the working directory and `env` supplies the logging level directly.
 
 ```json
 {
-  "name": "Debug BMI demo",
-  "type": "debugpy",
-  "request": "launch",
-  "program": "${workspaceFolder}/01/demo/03a_buggy_bmi.py",
-  "console": "integratedTerminal",
-  "env": {"LOG_LEVEL": "DEBUG"}
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Inspect intake headers",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/intake.py",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "env": {"LOG_LEVEL": "DEBUG"}
+    }
+  ]
 }
 ```
 
-Use a conditional breakpoint when only one patient is wrong. A logpoint can print `value={value}` without pausing every row. Restart the notebook kernel after an exploratory breakpoint so hidden state does not become part of the result.
+Right-click the gutter beside `return name.strip()...` and add a conditional breakpoint with `name == "Age"`. Start **Inspect intake headers** with F5. Why did the debugger pause on the second call? Try a logpoint there instead with `Header: {name}` to see every call without pausing.
+
+## Terminal debugging with pdb
+
+Run `uv run python3 -m pdb intake.py`. At the `(Pdb)` prompt, enter `continue`. Python stops at the unhandled exception. Inspect the headers in the frame where the check failed.
+
+| Command | What it shows or does |
+| --- | --- |
+| `where` | Show the call stack. The arrow marks the current frame. |
+| `p headers` and `p cleaned` | Compare the original and cleaned names. |
+| `up` and `down` | Visit the caller and return to the failing function. |
+| `quit` | End the session. |
+
+To catch the change earlier, start again and enter `break intake.py:10`, then `continue`. At the list comprehension, `step` follows the next call while `next` runs the line and stays in `clean_headers`. Check the line number if you edited the script.
 
 ## A small regression test
 
-The teaching loop ends with a known input/output pair. For a pure BMI helper, a tiny test is enough:
+Save this as `test_intake.py` in the same folder. The test needs only two headers and no patient records.
 
 ```python
-def test_bmi_uses_squared_height():
-    assert round(calculate_bmi(70, 1.75), 1) == 22.9
+import pytest
+
+from intake import clean_headers
+
+
+def test_duplicate_headers():
+    with pytest.raises(ValueError, match="Duplicate name.*Age.*age"):
+        clean_headers(["Age", "age"])
 ```
 
-For a data boundary, test the failure message as well as the exception type. Keep fixtures synthetic and small. The assignment’s bundled tests intentionally run notebooks and scripts from a copied assignment directory; they do not require a hosted service.
+Run `uv run pytest test_intake.py`. The script fails on the duplicate, so the test passes. Could a test that accepts *any* `ValueError` catch a failure in the wrong place?
 
-## Rubber duck protocol
+For a separate check, `uv run ruff check intake.py` flags issues such as unused imports. `uv run ruff format --check intake.py` checks formatting without changing the file.
 
-Explain the failing line aloud using one row: input type, expected type, operation, observed error, and the smallest repair. If the explanation cannot name the value that violated the assumption, return to the Reproduce checkpoint. Rubber ducking is still undefeated at finding the first wrong assumption.
+Still stuck? Explain to the duck how a function can be right about each name individually and still get the pair wrong.

@@ -2,8 +2,13 @@
 
 ## Links & Self-Guided Review
 
+- [The Debugging Book](https://www.debuggingbook.org/) by Andreas Zeller
+- [Debugging Python in VS Code](https://code.visualstudio.com/docs/python/debugging)
+- [Ruff](https://docs.astral.sh/ruff/) and [pytest](https://docs.pytest.org/en/stable/getting-started.html)
+- [BONUS: local projects, launch settings and the terminal debugger](BONUS.md)
+
 <details>
-<summary>Details</summary>
+<summary>DataSci 217 refreshers and student resources</summary>
 
 - [GitHub Student Developer Pack](https://education.github.com/pack)
 - [DS-217 Lecture 01](https://www.notion.so/01-Python-the-Command-Line-and-VS-Code-271d9fdd1a1a805784e1fe68dc985696?pvs=21)
@@ -25,30 +30,48 @@
 
 ### Carryovers from DataSci-217
 
-![XKCD: Git](media/xkcd_git.png)
-
-- You already know Python, git/Markdown, and VS Code basics—this lecture focuses on reliability and debugging.
-- Pick a workflow (local venv or Codespaces) and stick with it to reduce surprises.
+Friday's report listed ten patients for follow-up. Today's run stopped. Your colleague ran the same notebook and got ten again. Same file? Same ten patients?
 
 #### Reference: DS-217 carryovers
 
 | Topic         | What to reuse                       |
 | ------------- | ----------------------------------- |
-| Python basics | Functions, imports, venv activation |
-| Git hygiene   | Small commits, meaningful messages  |
-| Markdown      | Headings, fenced code blocks, links |
+| Python basics | Inspect the inputs and return value of a function |
+| Git hygiene   | Compare the code and settings with a working version |
+| Markdown      | Record the command, expected result and actual error |
 
-#### Code Snippet: Warmup commands
+#### Code Snippet: What changed?
 
 ```bash
-python3 -m venv .venv && source .venv/bin/activate
-git status && git commit -am "chore: warm up"
+git status --short
+git diff
+git diff --staged
 ```
+
+`git diff` shows unstaged edits. Add `--staged` to see the next commit. If the previous commit worked, compare settings with `git diff HEAD~1 -- config.yaml`.
 
 ### Command line quick hits
 
-- Same commands everywhere: use the CLI for speed and reproducibility.
-- Shell in Jupyter works too (`!ls`, `!pwd`), but keep paths relative.
+Relative paths start at the working directory. Terminals and notebooks can start in different folders.
+
+| Working directory | Where `data/patient_intake.csv` points |
+| --- | --- |
+| `/course` | `/course/data/patient_intake.csv` |
+| `/course/01` | `/course/01/data/patient_intake.csv` |
+
+Both files could exist. Check which one Python will open.
+
+#### Code Snippet: Resolve a relative path
+
+```python
+from pathlib import Path
+
+print(Path.cwd())
+print(Path("data/patient_intake.csv").resolve())
+```
+
+<details>
+<summary>Shell commands for finding and moving files</summary>
 
 #### Reference: Workflow commands
 
@@ -69,50 +92,56 @@ ls -la
 cd 01
 ```
 
-### Workflow: local venv or Codespaces
+</details>
+
+### Workflow: local VS Code, Colab or Codespaces
 
 ![Python import tips](media/python_import.webp)
 
-- Try the different ways of doing things and pick one workflow (local venv or Codespaces) and stick to it for fewer surprises.
-- Local venv for performance/PHI; Codespaces for consistency and easy onboarding.
-- Windows: WSL2 + `.venv/Scripts/activate` mirrors Linux/Codespaces.
-- VS Code: Python + Jupyter extensions, format-on-save, debugger panel.
+- **Local VS Code**. Select the project's `.venv` for scripts and separately for the notebook kernel.
+- **Colab**. Use the notebook's setup cell in the hosted Python runtime.
+- **Codespaces**. A remote workspace has its own interpreter and files.
+
+Local projects follow DataSci 217 with **Python 3.13**, **pandas 3.0.5** and [uv](https://docs.astral.sh/uv/guides/projects/). A virtual environment isolates packages. Check [UCSF storage guidance](https://secureresearch.ucsf.edu/ucsf-data-storage-research) before working with protected health information (PHI).
 
 > [!WARNING]
 > Beware of Symantec Firewall and WSL, they do **NOT** like each other.
 
-#### Reference: Workflow setup
+#### Reference Card: A local uv project
 
-| Command                           | Purpose                     |
-| --------------------------------- | --------------------------- |
-| `python3 -m venv .venv`           | Create isolated environment |
-| `source .venv/bin/activate`       | Activate venv (Linux/macOS) |
-| `.venv\\Scripts\\activate`        | Activate venv (Windows)     |
-| `pip install -r requirements.txt` | Install course dependencies |
+| Task | Example |
+| --- | --- |
+| Recreate a supplied project from `pyproject.toml` and `uv.lock` | `uv sync` in the project directory |
+| Record dependencies | `uv add pyyaml python-dotenv` |
+| Add development tools | `uv add --dev ruff pytest` |
+| Run a script in the project environment | `uv run python3 intake.py` |
+| Activate manually in Bash on macOS, Linux or WSL | `source .venv/bin/activate` |
+| Activate manually in Windows PowerShell | `.\.venv\Scripts\Activate.ps1` |
 
-#### Code Snippet: venv + install
+#### Code Snippet: Which Python ran my code?
+
+Pandas imports in the terminal but fails in a local notebook. Check the terminal first.
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate  # Windows: .venv\\Scripts\\activate
-pip install -r requirements.txt
+uv run python3 -c "import sys, pandas as pd; print(sys.executable, sys.version.split()[0], pd.__version__)"
 ```
+
+Run `import sys` and `print(sys.executable)` in the notebook. If the paths point to different environments, select the project kernel before reinstalling anything.
 
 ### Notebook hygiene and reproducibility
 
-![](media/clinically_tested.png)
-
-- Run-all ready, deterministic, and no stray outputs or secrets.
-- Clear outputs before commits unless the output is the point.
-- Keep configs/paths in YAML or `.env`
+Before restarting, save the failing call, traceback and a safe description of the input. A leftover variable might disappear.
 
 #### Reference: Notebook hygiene
 
-| Practice             | Why it matters                    |
-| -------------------- | --------------------------------- |
-| Clear outputs        | Prevent stale screenshots/results |
-| Defined requirements | Reproducible environments         |
-| Relative paths       | Portability across machines       |
+| Action | What changes? |
+| --- | --- |
+| Clear outputs | Removes displayed results. Variables stay in memory. |
+| Restart kernel | Clears variables and imported objects from memory. |
+| Run All | Executes cells in document order with the current kernel. |
+| Restart and Run All | Tests whether the saved cells can recreate the result from scratch. |
+
+If a clean run changes the result, check cell order, inputs and random seeds. Keep useful figures. Check code and output for sensitive data before committing.
 
 #### Code Snippet: Clear outputs
 
@@ -124,18 +153,27 @@ jupyter nbconvert --ClearOutputPreprocessor.enabled=True --inplace nb.ipynb
 
 ### YAML essentials for config files 🧾
 
-- YAML = “Yet Another Markup Language,” but think “plain-English JSON” with indentation-based structure.
-- Use **spaces, not tabs**, and keep indentation consistent (two spaces is plenty).
-- Strings don’t need quotes unless they contain special characters; `#` starts a comment.
-- Great for centralizing run-time knobs like file paths, thresholds, or feature flags.
+Which file and cutoff produced the report? A shared configuration file records those choices.
+
+#### Reference Card: What belongs in config vs code
+
+| Change | Where it belongs |
+| --- | --- |
+| Read February's intake file | Configuration |
+| Adjust a study's eligibility threshold | Configuration |
+| Correct a formula or handle a malformed record | Python |
+
+- [YAML Ain't Markup Language](https://yaml.org/spec/1.2.2/) uses indentation for nesting where JSON uses braces.
+- Indent consistently with **spaces**. A space followed by `#` starts a comment outside quotes.
+- Quote text like `"001"` to preserve leading zeros.
 
 #### Reference Card: YAML building blocks
 
 | Concept          | YAML syntax example                      | Tip for beginners                        |
 | ---------------- | ---------------------------------------- | ---------------------------------------- |
 | Key/value        | `project: intake_audit`                  | Keys end with `:` followed by a value    |
-| Nested structure | `data:\n  input_file: data/patients.csv` | Indentation defines hierarchy            |
-| Lists            | `emails:\n  - alice@example.com`         | Dashes introduce list items              |
+| Nested structure | `data:`<br>&nbsp;&nbsp;`input_file: data/patient_intake.csv` | Indentation defines hierarchy |
+| Lists            | `emails:`<br>&nbsp;&nbsp;`- alice@example.com` | Dashes introduce list items |
 | Inline objects   | `height_cm: { min: 120, max: 230 }`      | Use cautiously; easier to read multiline |
 
 #### Code Snippet: Sample `config.yaml`
@@ -155,7 +193,7 @@ bounds:
 bmi_thresholds:
     underweight: 18.5
     normal: 25
-    overweight: 30 # obese is anything above this
+    overweight: 30  # This report counts values strictly above the cutoff.
 ```
 
 #### Code Snippet: Load YAML safely
@@ -169,43 +207,52 @@ CONFIG_PATH = Path("config.yaml")
 with CONFIG_PATH.open() as f:
     config = yaml.safe_load(f)  # safe_load avoids executing arbitrary code
 
-print("BMI thresholds:", config["bmi_thresholds"])
+source = Path(config["data"]["input_file"])
+print(source.resolve(), config["bmi_thresholds"]["overweight"])
 ```
 
-### Config Alternative: `.env`
+#### What if the file loads perfectly?
 
-`dot-env` is a simple way to manage environment variables in Python. It allows you to store sensitive information like API keys and database credentials in a `.env` file, which is not committed to version control.
+| `height_cm` setting | Original | Accidental edit |
+| --- | ---: | ---: |
+| `min` | 120 | 230 |
+| `max` | 230 | 120 |
 
-#### Reference: `.env`
+Both versions parse. The second rejects every height. Validate settings before processing a batch. Here `raise` stops the run with a specific error.
 
-- [An Introduction to Environment Variables and How to Use Them](https://medium.com/chingu/an-introduction-to-environment-variables-and-how-to-use-them-f602f66d15fa)
-- [Python Env Vars: Complete Guide to Environment Variables](https://www.codecademy.com/article/python-environment-variables)
-- [Python-dotenv](https://github.com/theskumar/python-dotenv)
-- [os](https://docs.python.org/3/library/os.html)
+```python
+height = config["bounds"]["height_cm"]
+if height["min"] > height["max"]:
+    raise ValueError("height_cm minimum exceeds maximum in config.yaml")
+```
+
+### Environment variables and `.env`
+
+Share the YAML cutoff. Each analyst supplies their own credentials. A local `.env` file is plain text. Add it to `.gitignore` and verify with `git check-ignore .env` before saving secrets.
+
+[Python-dotenv](https://github.com/theskumar/python-dotenv) loads variables for [`os.getenv`](https://docs.python.org/3/library/os.html#os.getenv). Check availability without printing the token.
 
 #### Code Snippet: `.env`
 
 ```bash
-# This would be the .env file
-API_KEY=your_api_key_here
-DB_PASSWORD=your_db_password_here
+# .env
+INTAKE_API_TOKEN=example-only
 ```
 
 ```python
 import os
-import dotenv
+from dotenv import load_dotenv
 
-# Load environment variables from .env file
-dotenv.load_dotenv()
-dotenv.load_dotenv("filename.env") # Can also specify a different filename
-
-API_KEY = os.getenv("API_KEY")
-DB_PASSWORD = os.getenv("DB_PASSWORD")
+load_dotenv(".env")
+print("Token available?", bool(os.getenv("INTAKE_API_TOKEN")))
 ```
 
 ### Jupyter magics & shell in notebooks
 
-- Magics speed up debugging and profiling; shell commands help inspect files without leaving the notebook.
+Use `%pwd` and `!ls data` to check which files the kernel can see.
+
+<details>
+<summary>Notebook commands for inspection and timing</summary>
 
 #### Reference: Jupyter magics
 
@@ -225,7 +272,14 @@ DB_PASSWORD = os.getenv("DB_PASSWORD")
 !ls data
 ```
 
-### Git/GitHub/Markdown in 5 minutes
+</details>
+
+### Git, GitHub and Markdown
+
+Stage the fix with a regression test that catches the bug if it returns. Inspect the staged diff before committing.
+
+<details>
+<summary>Git workflow and Markdown reference</summary>
 
 ![Git branches at a glance](media/git_branches.png)
 
@@ -257,14 +311,19 @@ DB_PASSWORD = os.getenv("DB_PASSWORD")
 
 ```bash
 git status
-git add README.md
-git commit -m "chore: refresh setup notes"
+git add intake.py test_intake.py
+git diff --staged
+git commit -m "fix: reject reversed height bounds"
 git push
 ```
 
-![](media/read-the-docs.jpeg)
+![Read the docs](media/read-the-docs.jpeg)
 
-## LIVE DEMO
+</details>
+
+## LIVE DEMO!
+
+[Reproduce the intake snapshot in Colab](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/01/demo/01a_reproduce_intake.ipynb)
 
 ## Defensive programming for data science
 
@@ -272,19 +331,20 @@ git push
 
 ![XKCD: Error Types](media/xkcd_error_types.png)
 
-- Missing columns, unexpected units, unseeded randomness.
-- Environment drift: different Python versions or stale venvs.
-- PHI leaks via logs or screenshots.
+A missing column can stop the report. A duplicated patient can leave you with a plausible count and the wrong follow-up list. Where could you catch each problem?
 
-#### Reference: Failure modes
+#### Reference Card: Failure modes
 
-| Risk            | Quick defense                         |
-| --------------- | ------------------------------------- |
-| Missing columns | Assert expected columns               |
-| Unit drift      | Normalize units + validate ranges     |
-| Stale env       | Recreate venv from `requirements.txt` |
+| Risk | What you see | First check |
+| --- | --- | --- |
+| Missing columns | `KeyError` during analysis | Check the schema (required columns and types) at import |
+| Unexpected units | A ridiculous answer from a valid calculation | Check units and ranges before calculating |
+| Duplicate records | Inflated counts | Compare rows with unique IDs if each patient should appear once |
+| Unseeded randomness | A different sample each run | Record the seed and input order |
+| Stale environment | Only one machine fails | Compare interpreters and package versions |
+| PHI in logs or screenshots | A bug report exposes a patient | Use synthetic examples and aggregate counts |
 
-#### Code Snippet: Assert schema
+#### Code Snippet: Check required columns
 
 ```python
 def assert_expected_columns(df, expected):
@@ -295,11 +355,7 @@ def assert_expected_columns(df, expected):
 
 ### DRY + KISS (and pure functions)
 
-These are important principles in software development, but they are not hard rules. They are guidelines that help you write better code. They are often stored together in a shared `lib/` library directory.
-
-- DRY: when you copy/paste the same logic, a bug fix becomes N bug fixes.
-- KISS: fewer moving parts means fewer places for bugs to hide.
-- Pure functions (same input → same output) are easier to test and debug.
+When you copy/paste the same logic, one bug fix becomes N bug fixes.
 
 #### Reference Card: DRY/KISS and pure functions
 
@@ -307,323 +363,275 @@ These are important principles in software development, but they are not hard ru
 | ------------- | ----------------------------------------------------- | ----------------------------------------- |
 | DRY           | Don’t repeat yourself                                 | Fix bugs once; change code safely         |
 | KISS          | Keep it simple (small functions, clear names)         | Easier to read, debug, and refactor       |
-| Pure function | No hidden changes; returns a value instead of “doing” | Simple unit tests; fewer surprise effects |
+| Pure function | Same inputs give the same result without side effects | Easy to test independently |
 
 #### Code Snippet: A tiny “pure helper” function
 
 ```python
-# Define a function once and use it everywhere!
 def normalize_column_name(name: str) -> str:
     return name.strip().lower().replace(" ", "_")
 ```
 
-### Linters (catch issues early)
-
-![Linter reminder](media/linter.png)
-
-- Linters flag common mistakes before you run anything.
-- They catch typos, unused imports, and inconsistent style.
-- In VS Code, they show up as warnings while you type.
-
-#### Reference Card: Linters in practice
-
-| Tool   | What it catches early               | Where you see it                  |
-| ------ | ----------------------------------- | --------------------------------- |
-| Linter | Unused imports, typos, style issues | VS Code “Problems”, squiggles, CI |
-
-### Config files (stop hardcoding)
-
-- Config files keep settings out of your code.
-- Typical config values: file paths, URLs, API keys (never commit real secrets).
-- Should be human readable and easy to edit.
-    - `.env` - Compatible with shell scripts and environment variables
-    - `.yaml` - Very human-friendly
-    - `.json` - Most common with Javascript and web applications
-
-#### Reference Card: What belongs in config vs code
-
-| Put it in… | Examples                                         |
-| ---------- | ------------------------------------------------ |
-| Config     | data paths, environment names, API endpoints     |
-| Code       | data cleaning logic, feature engineering, models |
-
-#### Code Snippet: Config helper
-
-```bash
-# config.yaml
-data:
-  path: data.csv
-data_path: another_way.parquet
-```
-
-```python
-import yaml
-from pathlib import Path
-
-def load_settings(config_path: Path) -> dict:
-    return yaml.safe_load(config_path.read_text())
-
-settings = load_settings(Path("config.yaml"))
-data = pd.read_csv(settings["data"]["path"])
-data = pd.read_parquet(settings["data"]["path"])
-```
-
-### Code quality tools
-
-- Formatters and linters (`ruff`) keep code clean; tests catch regressions.
-- Run before committing or wire into a pre-commit hook.
-
-#### Reference: Quality tools
-
-| Tool     | Purpose                |
-| -------- | ---------------------- |
-| `ruff`   | Lint/format fast       |
-| `black`  | Consistent formatting  |
-
-#### Code Snippet: Lint/format/test
-
-```bash
-$ uv run ruff check # or just `ruff check` if installed globally
-src/numbers/calculate.py:3:8: F401 [*] `os` imported but unused
-Found 1 error.
-[*] 1 fixable with the `--fix` option.
-```
-
-```python
-# Input
-def _make_ssl_transport(
-    rawsock, protocol, sslcontext, waiter=None,
-    *, server_side=False, server_hostname=None,
-    extra=None, server=None,
-    ssl_handshake_timeout=None,
-    call_connection_made=True):
-    '''Make an SSL transport.'''
-    if waiter is None:
-      waiter = Future(loop=loop)
-
-    if extra is None:
-      extra = {}
-
-    ...
-
-$ ruff format example.py
-# Ruff
-def _make_ssl_transport(
-    rawsock,
-    protocol,
-    sslcontext,
-    waiter=None,
-    *,
-    server_side=False,
-    server_hostname=None,
-    extra=None,
-    server=None,
-    ssl_handshake_timeout=None,
-    call_connection_made=True,
-):
-    """Make an SSL transport."""
-    if waiter is None:
-        waiter = Future(loop=loop)
-
-    if extra is None:
-        extra = {}
-```
-
-### Automated Testing: `pytest`
-
-Use `pytest` to check your code as you work. The course checker reads your saved results when you run it locally or push to GitHub. Tests are only as good as the person who writes them.
-
-- Tests should be deterministic and cover edge cases.
-- Use fixtures (known input/output pairs) for setup/teardown.
-- Tests pass or fail deterministically.
-- `pytest` will run all files of the form `test_*.py` or `*_test.py`
-
-#### Reference: `pytest` outcomes
-
-| Behavior | Result | Example |
-| --- | --- | --- |
-| `assert <condition>` (True) | ✓ PASS | `assert 1 + 1 == 2` |
-| `assert <condition>` (False) | ✗ FAIL | `assert 1 + 1 == 3` |
-| `raise Exception(...)` | ✗ FAIL | `raise ValueError("invalid")` |
-| `raise expected_exception` (caught) | ✓ PASS | `with pytest.raises(ValueError):` |
-| Return normally (no assert/raise) | ✓ PASS | Empty test body passes |
-| Timeout or infinite loop | ✗ FAIL | Exceeds max duration |
-| Import error or syntax error | ✗ ERROR | `import bad_module` |
-
-#### Code Snippet: `pytest`
-
-```python
-import random
-import pytest
-
-def test_example():
-  # randomly fail (not a good test)
-  if random.random() < 0.5:
-    raise ValueError("Random failure")
-  assert True
-```
-
-![XKCD: Compiler Complaint](media/xkcd_compiler_complaint.png)
+`normalize_column_name(" Patient ID ")` returns `"patient_id"`. Assigning the cleaned names to `df.columns` changes the table for every caller. Test both behaviors.
 
 ### Raising exceptions
 
-_Exceptions_ represent errors or unusual conditions during program execution. When Python encounters a problem (missing file, bad type, invalid value), it raises an exception; if not caught, the program stops with an error message.
+Raise an exception when a requirement fails. Let it travel back to the caller unless you can recover.
 
-- Raise exceptions; avoid bare `except`.
-- Let exceptions bubble up unless you can recover.
-- Catch only what you can handle; re-raise if unsure.
+#### Reference Card: Exception types
 
-#### Reference: Exception types
-
-| Exception | When to raise | Avoid |
-| --- | --- | --- |
-| `ValueError` | Invalid argument value | `except Exception:` |
-| `FileNotFoundError` | Missing file | Bare `except:` |
-| `KeyError` | Missing dict key | Generic `Exception()` |
-| `TypeError` | Wrong type | Swallowing errors silently |
+| Exception | What went wrong? |
+| --- | --- |
+| `ValueError` | An argument has the right type but an unacceptable value |
+| `FileNotFoundError` | The requested file is missing |
+| `KeyError` | A required dictionary key or column is missing |
+| `TypeError` | The operation doesn't support this type |
 
 #### Code Snippet: Specific exceptions
 
 ```python
-from pathlib import Path
-
-def load_data(path: str) -> list[dict]:
-    csv_path = Path(path)
-    if not csv_path.exists():
-        raise FileNotFoundError(f"Missing input: {csv_path}")
-    if not csv_path.suffix == ".csv":
-        raise ValueError(f"Expected .csv, got {csv_path.suffix}")
-    return csv_path.read_text().splitlines()
+def read_lines(path: Path) -> list[str]:
+    if path.suffix != ".csv":
+        raise ValueError(f"Expected .csv, got {path.suffix}")
+    with path.open() as source:
+        return source.read().splitlines()
 ```
+
+`path.open()` raises `FileNotFoundError` for a missing file. The `with` block guarantees cleanup. This helper returns text lines. Use `pd.read_csv` for CSV records with quoted fields.
 
 ### Catching and handling exceptions
 
-Sometimes you can recover from an error (e.g., missing file → use default). In those cases, catch the exception and handle it gracefully.
+Is an unavailable roster the same thing as a roster with zero patients?
 
-- Use `try`/`except` to catch exceptions you can recover from.
-- Be specific: catch the exact exception type, not `Exception` or bare `except`.
-- Use `finally` for cleanup (file closes, locks release) regardless of success or failure.
+| Situation | What can the report safely do? |
+| --- | --- |
+| Required roster missing | Stop. A zero count would suggest nobody needs follow-up. |
+| Optional display labels missing | Use documented column names and warn the reader. |
+| Valid roster with headers and zero rows | Report zero if the source confirms the batch is complete. |
 
 #### Reference: try/except/finally patterns
 
 | Pattern | Use when | Example |
 | --- | --- | --- |
-| `try`/`except` | You can handle the error | File not found → create default |
+| `try`/`except` | You can handle the error | Optional labels missing → use column names |
 | `try`/`finally` | You need cleanup | Always close file handles |
 | `try`/`except`/`finally` | Both: recover AND clean up | Read file, handle error, close handle |
 | Re-raise with `raise` | You caught it but can't fix it | Log error, then re-raise |
 
-#### Code Snippet: try/except/finally
-
-```python
-from pathlib import Path
-
-def read_patient_data(path: str) -> list[dict]:
-    csv_path = Path(path)
-    file_handle = None
-    try:
-        if not csv_path.exists():
-            raise FileNotFoundError(f"Missing {csv_path}")
-        file_handle = open(csv_path)
-        return [line.strip() for line in file_handle]
-    except FileNotFoundError as e:
-        logging.warning("File not found; using empty default: %s", e)
-        return []  # Recover gracefully
-    except ValueError as e:
-        logging.error("Bad data: %s", e)
-        raise  # Can't recover; let caller handle it
-    finally:
-        if file_handle:
-            file_handle.close()  # Always runs
-```
-
-### Logging
-
-There is more to effective logging than just sprinkling `print()` statements everywhere. Use the built-in `logging` module to log at different levels (DEBUG, INFO, WARNING, ERROR).
-
-- Log at the right level; no PHI in logs.
-- Use structured messages with context.
-- Configure logging format and level at the start of your program.
-- Remember: logs are the first place to look when something breaks.
-
-#### Reference: Logging levels
-
-| Level   | Use for                    | Example |
-| --- | --- | --- |
-| DEBUG   | Detailed diagnostic info   | `logging.debug("var=%s", var)` |
-| INFO    | High-level progress        | `logging.info("Starting ETL")` |
-| WARNING | Non-blocking issues        | `logging.warning("Missing value at row %d", i)` |
-| ERROR   | Failures needing attention | `logging.error("Failed to parse")` |
-
-#### Code Snippet: Logging with checks
+#### Code Snippet: Recover only from a missing label file
 
 ```python
 import logging
-import os
 
-# Configure logging at the start of your program
-log_level = os.getenv("LOG_LEVEL", "INFO").upper()
-logging.basicConfig(level=getattr(logging, log_level), format="%(levelname)s:%(message)s")
-
-# Can also log to a file. In this case, append to 'app.log' insted of overwriting.
-logging.basicConfig(filename='app.log', filemode='a', level=logging.INFO)
-
-def load_clean_data(path: str) -> list[dict]:
-    csv_path = Path(path)
-    if not csv_path.exists():
-        raise FileNotFoundError(f"Missing input: {csv_path}")
-    logging.info("Reading %s", csv_path)
-    return csv_path.read_text().splitlines()
+logger = logging.getLogger(__name__)
+try:
+    labels = pd.read_csv("labels.csv")
+except FileNotFoundError:
+    logger.warning("No labels.csv. Using column names.")
+    labels = None
 ```
 
-### Fail fast with actionable messages
+A malformed file still raises its own error. A bare `except:` would hide that clue.
 
-- Detect problems early in the pipeline.
-- Include context in error messages (values, paths, hints).
-- Stop gracefully instead of silently producing wrong results.
+### Logging
+
+Use `print()` for a quick look. Logs record which stages finished and where a batch stopped.
+
+#### Reference Card: Logging levels
+
+| Level | When to use it | Example output |
+| --- | --- | --- |
+| DEBUG | Diagnose an intermediate value | `DEBUG:age dtype is string` |
+| INFO | Record progress | `INFO:Loaded 1284 rows` |
+| WARNING | Explain a fallback | `WARNING:No labels.csv. Using column names.` |
+| ERROR | Explain why a stage failed | `ERROR:Missing columns: ['age']` |
+
+#### Code Snippet: Configure logging at script startup
+
+```python
+import os
+
+level = os.getenv("LOG_LEVEL", "INFO").upper()
+logging.basicConfig(level=level, format="%(levelname)s:%(message)s")
+logging.info("Loaded %d rows", len(df))
+```
+
+Append to a file by adding `filename="app.log"` to the same call. A [second call](https://docs.python.org/3.13/library/logging.html#logging.basicConfig) usually has no effect.
+
+Inside `except`, `logging.exception()` records the traceback. Check paths and messages for PHI before sharing.
+
+### Fail fast with actionable messages
 
 #### Reference: Actionable messages
 
 | Bad | Better | Why |
 | --- | --- | --- |
-| `raise ValueError("error")` | `raise ValueError(f"Expected columns {expected}, got {df.columns}")` | Includes what was expected vs actual |
-| `assert len(df) > 0` | `if len(df) == 0: raise ValueError("Empty input file")` | Name the failure, don't just assert |
+| `raise ValueError("error")` | `raise ValueError(f"Missing columns: {missing}")` | Names the missing fields |
+| `assert len(df) > 0` | `if len(df) == 0: raise ValueError("Empty input file")` | Explain why processing must stop |
 | Silent `pass` | Raise or log the issue | Prevents hours of debugging downstream |
 
 #### Code Snippet: Guard clauses
 
+A guard clause checks an assumption before use. This batch requires records and assumes numeric ages.
+
 ```python
 def process_patients(df):
+    assert_expected_columns(df, ["patient_id", "age"])
     if df.empty:
-        raise ValueError("Empty DataFrame: no patient records to process")
-    if "patient_id" not in df.columns:
-        raise ValueError(f"Missing 'patient_id'; got columns: {list(df.columns)}")
+        raise ValueError("Intake batch has no records to process")
     if (df["age"] < 0).any():
-        raise ValueError(f"Negative ages found: {df[df['age'] < 0].index.tolist()}")
-    logging.info("Processing %d patients", len(df))
-    return df  # Safe to continue
+        raise ValueError("Negative ages in intake. Check the source values.")
+    logging.info("Processing %d rows", len(df))
+    return df
 ```
 
-## LIVE DEMO
+Two visits by one patient contribute two rows to `len(df)` and one ID to `df["patient_id"].nunique()`.
+
+Remember Friday's ten patients? Check for missing and duplicate IDs first. Then `set(friday_ids) - set(today_ids)` tells you who dropped off the list. Reverse the subtraction to see who joined.
+
+### Linters and code quality tools
+
+![Linter reminder](media/linter.png)
+
+A linter checks source code before execution. Look for squiggles and the VS Code Problems panel.
+
+#### Reference Card: What each tool checks
+
+| Command | Question |
+| --- | --- |
+| `uv run ruff check` | Does the code contain a recognizable mistake? |
+| `uv run ruff format --check` | Would the formatter change the layout? |
+| `uv run pytest` | Does the code behave as the tests expect? |
+
+`uv run ruff format` changes `len( names )` to `len(names)`. Did you count the right things? Neither Ruff nor [Black](https://black.readthedocs.io/) can tell.
+
+#### Code Snippet: One typo hides a second bug
+
+Adapted from Thomas Monks' [Debug challenge 1](https://www.pythonhealthdatascience.com/content/appendix/labs/debug1.html). What does `first_half("faster")` return?
+
+```python
+def first_half(to_split):
+    half = len(to_spit) / 2
+    return to_split[:half]
+```
+
+```text
+F821 Undefined name `to_spit`
+```
+
+Fix the spelling and [Ruff](https://docs.astral.sh/ruff/rules/undefined-name/) is happy. Python still raises `TypeError`. Division gives `3.0`, and a slice needs an integer. With `len(to_split) // 2` the result is `"fas"`.
+
+### Automated Testing: `pytest`
+
+Give a function a known input and check the result. A **fixture** supplies reusable data or setup. Use pytest as you work. The course checker evaluates saved results separately.
+
+#### Code Snippet: Ordinary input, an edge case and an expected error
+
+```python
+import pytest
+
+def test_normalize_column_name():
+    assert normalize_column_name("Age") == "age"
+    assert normalize_column_name(" Patient ID ") == "patient_id"
+
+def test_missing_age():
+    df = pd.DataFrame(columns=["patient_id"])
+    with pytest.raises(ValueError, match="Missing columns.*age"):
+        assert_expected_columns(df, ["patient_id", "age"])
+```
+
+`uv run pytest` finds `test_*` functions in `test_*.py` or `*_test.py` files. [`pytest.raises`](https://docs.pytest.org/en/stable/how-to/assert.html) checks the exception type. `match` checks the message.
+
+#### Reference: `pytest` outcomes
+
+| Behavior | Result |
+| --- | --- |
+| All assertions hold | Pass |
+| An assertion fails or an unexpected exception escapes | Fail |
+| The expected exception never appears | Fail |
+| A test returns normally without checking anything | Pass. What did we learn? |
+| Infinite loop | Can hang. A [traceback dump](https://docs.pytest.org/en/stable/how-to/failures.html) alone won't stop it. |
+| Import or syntax error during collection | Error before the test runs |
+
+![A clinically studied ingredient leaves the result of the study a mystery.](media/clinically_tested.png)
+
+#### Code Snippet: A flaky test
+
+```python
+import random
+
+def test_example():
+    if random.random() < 0.5:
+        raise ValueError("Random failure")
+    assert True
+```
+
+![XKCD: Compiler Complaint](media/xkcd_compiler_complaint.png)
+
+The same code passes or fails by chance. A useful regression test reproduces the bug reliably.
+
+## LIVE DEMO!!
+
+[Unchecked intake in Colab](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/01/demo/02a_brittle_cleaning.ipynb) · [Checked intake in Colab](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/01/demo/02b_hardened_cleaning.ipynb)
 
 ## Debugging in VS Code + Jupyter
 
 ![When code works first time (suspicious)](media/code-worked-the-first-time-suspicious.jpg)
 
+### Debugging checklist for messy data
+
+![XKCD: Existential Bug Reports](media/xkcd_existential_bug_reports.png)
+
+| Step | Question |
+| --- | --- |
+| Reproduce | Which input, settings and call produce the failure? |
+| Minimize | How much can you remove and still see the same problem? |
+| Inspect | Where does the first unexpected value appear? |
+| Explain | Which assumption about types, units, missing values or names failed? |
+| Fix | Where could the program first detect or prevent the mistake? |
+| Test | Can a regression test catch the same bug if it comes back? |
+
+#### The intake that passes the check
+
+The file passes the column check. Why does the age comparison crash? Try one synthetic row.
+
+| Original headers | After cleaning | `process_patients(df)` |
+| --- | --- | --- |
+| `patient_id, Age` | `patient_id, age` | Success |
+| `patient_id` | `patient_id` | `ValueError: Missing columns: ['age']` |
+| `patient_id, Age, age` | `patient_id, age, age` | Both required fields exist. The age comparison crashes. |
+
+```python
+df = pd.DataFrame([[1, 41, 42]], columns=["patient_id", "Age", "age"])
+df.columns = df.columns.map(normalize_column_name)
+process_patients(df)
+```
+
+```text
+    if (df["age"] < 0).any():
+ValueError: The truth value of a Series is ambiguous. ...
+```
+
+The traceback points to the comparison. Which line first made the table ambiguous?
+
+![A mug defines debugging as playing both detective and culprit.](media/debugging-detective-mug.png)
+
+Yesterday you renamed one column. Today you get to find out which one.
+
 ### Debugging toolkit overview
 
-- Start simple with prints/logging; move to pdb/VS Code for deeper inspection.
-- Breakpoints + Variables/Watch/Debug Console = see state without littering prints.
+| Tool | Use case |
+| --- | --- |
+| `print(f"{var=}")` | Check one value |
+| Logging | Compare several runs |
+| VS Code debugger | Pause, inspect variables and step through calls |
+| `breakpoint()` | Enter the [terminal debugger](BONUS.md) at a particular line |
 
-#### Reference: Debugging toolkit
+### Print debugging: start here
 
-| Tool               | Use case                   |
-| ------------------ | -------------------------- |
-| `print(f"{var=}")` | Quick value checks         |
-| `breakpoint()`     | Drop into pdb              |
-| VS Code debugger   | Visual stepping/inspection |
+![XKCD: Debugging](media/xkcd_debugging.png)
 
-#### Code Snippet: Print + calc
+#### Code Snippet: Inspect the inputs and result
 
 ```python
 def calculate_bmi(weight_kg, height_m):
@@ -633,213 +641,174 @@ def calculate_bmi(weight_kg, height_m):
     return bmi
 ```
 
-### Print debugging: start here
+A call with `weight_kg=70` and `height_m=175` returns about `0.00229`. No exception. The intake records centimetres and the function expects metres. Inspect the caller to find the missing conversion.
 
-![XKCD: Debugging](media/xkcd_debugging.png)
+#### Reference Card: Print patterns
 
-- Use f-strings with `{var=}` to see names + values.
-- Remove prints before commit or migrate to logging.
+| Expression | Diagnostic question |
+| --- | --- |
+| `type(x)` | What kind of object did I receive? |
+| `repr(x)` | Is there hidden whitespace? |
+| `df.shape` | Did the dimensions change? |
+| `df.dtypes` | Did numbers arrive as text? |
+| `df.columns.is_unique` | Does each name identify exactly one column? |
 
-#### Reference: Print patterns
-
-| Pattern                 | Purpose            |
-| ----------------------- | ------------------ |
-| `print(f"{df.shape=}")` | Check dimensions   |
-| `print(f"{row=}")`      | Inspect loop state |
-| `print(f"{result=}")`   | Verify outputs     |
-
-#### Code Snippet: Print debugging
-
-```python
-def calculate_bmi(weight_kg, height_m):
-    print(f"{weight_kg=}, {height_m=}")
-    return weight_kg / (height_m ** 2)
-```
-
-### VS Code debugger
-
-- `pdb` or `ipdb` for terminal; VS Code for visuals and conditional breakpoints.
-- Break on exception with `breakpoint()` inside `except`.
-
-#### Reference: Breakpoints & commands
-
-| Tool/command   | Purpose                      |
-| -------------- | ---------------------------- |
-| `n / s / c`    | Next, step into, continue    |
-| `p var`        | Print variable               |
-| Conditional BP | Pause when expression true   |
-| Logpoint       | Print a message without stop |
-| `breakpoint()` | Drop into pdb on exception   |
-| VS Code gutter | Opens debugger, may be conditional |
-
-![Gutter bullets](media/gutter_bullet.png)
-
-#### Code Snippet: Conditional + logpoint
-
-```python
-try:
-    risky_fn()
-except Exception:
-    breakpoint()  # pdb session
-
-# VS Code logpoint: right-click breakpoint -> "Add Logpoint"
-# Message example: "value={value}"
-```
-
-### Runtime variable inspection in VS Code
-
-- Variables panel shows locals/globals; expand DataFrames.
-- Watch expressions track custom values.
-- Debug Console evaluates code while paused.
-
-![VS Code debug panels](media/debug_view.png)
-
-#### Reference: VS Code panels
-
-| Panel         | Purpose                         |
-| ------------- | ------------------------------- |
-| Variables     | Inspect state at breakpoint     |
-| Watch         | Track expressions (`df.shape`)  |
-| Debug Console | Run ad-hoc checks (`df.head()`) |
-
-#### Code Snippet: Inspect while paused
-
-```python
-# Pause at breakpoint, then:
-# - Check Variables panel
-# - Add Watch: df.shape
-# - Debug Console: df.dtypes
-```
+Remove temporary prints before committing. Use logging for diagnostics worth keeping.
 
 ### VS Code debugger basics (scripts)
 
 ![Debug run button](media/debug-run.png)
 
-- Click the gutter to set breakpoints (red dot), then use Run and Debug (F5) or the play button to start the Python debugger.
-- In Run and Debug, pick the Python config or accept the default; make sure the correct interpreter/venv is selected.
-- Inspect call stack, Variables, and Watch panels while stepping; launch.json is optional because the Python extension supplies defaults.
-- Debugger will use the default selected Python interpreter in VS Code. Can override in launch.json.
+- Select the project interpreter. Click the gutter beside a line to set a breakpoint.
+- Press F5 and choose **Python Debugger** for the active file. Execution pauses before the marked line.
+- [BONUS](BONUS.md) covers `launch.json`, environment variables and `pdb`.
 
-#### Reference: launch.json fields
+![Gutter bullets](media/gutter_bullet.png)
 
-| Field     | Meaning              |
-| --------- | -------------------- |
-| `program` | Entry script         |
-| `request` | `launch` vs `attach` |
-| `type`    | `python`             |
+#### Reference Card: Breakpoints and stepping
 
-#### Code Snippet: launch config
+| Control | What happens? |
+| --- | --- |
+| Continue | Run to the next breakpoint or the end |
+| Step Over | Execute the current line, including any function calls |
+| Step Into | Follow a call into the function |
+| Step Out | Finish the current function and return to its caller |
+| Conditional breakpoint | Pause only when an expression such as `height_m > 100` is true |
+| Logpoint | Print a message such as `height={height_m}` without stopping |
 
-Both examples start the BMI script from the course folder. The VS Code configuration also shows how to pass arguments and set environment variables.
+Right-click the gutter to add a condition or logpoint. For a problem affecting every row, inspect the headers once.
 
-```bash
-source .venv/bin/activate
-python3 01/demo/03a_buggy_bmi.py
+#### Code Snippet: Pause on an exception
+
+```python
+try:
+    process_patients(df)
+except ValueError:
+    breakpoint()
+    raise
 ```
 
-```json
-{
-    "version": "0.2.0",
-    "configurations": [
-        {
-            "name": "Debug Buggy BMI Script",
-            "type": "python",
-            "request": "launch",
-            "program": "${workspaceFolder}/01/demo/03a_buggy_bmi.py",
-            "python": "${workspaceFolder}/.venv/bin/python",
-            "args": [
-                "runserver",
-                "--noreload",
-                "0.0.0.0:8001"
-            ],
-            "env": {
-                "LOG_LEVEL": "DEBUG"
-            },
-            "console": "integratedTerminal"
-        }
-    ]
-}
-```
+The final `raise` preserves the original exception when you continue. Without it, the handler silently consumes the failure.
+
+### Runtime variable inspection in VS Code
+
+![VS Code debug panels](media/debug_view.png)
+
+#### Reference Card: VS Code panels
+
+| Panel | Purpose |
+| --- | --- |
+| Variables | Expand local variables in the selected function |
+| Watch | Follow an expression as the program advances |
+| Debug Console | Evaluate an expression such as `df.dtypes` while paused |
+| Call Stack | Select a caller to see what it passed into the current function |
+
+Pause at the intake's renaming line. Compare Watch before and after **Step Over**.
+
+| Watch expression | Before | After |
+| --- | --- | --- |
+| `list(df.columns)` | `['patient_id', 'Age', 'age']` | `['patient_id', 'age', 'age']` |
+| `df.shape` | `(1, 3)` | `(1, 3)` |
+| `df.columns.is_unique` | `True` | `False` |
+| `type(df["age"]).__name__` | `'Series'` | `'DataFrame'` |
+
+With [duplicate labels](https://pandas.pydata.org/docs/user_guide/duplicates.html), `df["age"]` selects both columns. `.any()` gives one answer per column. The `if` needs one answer. Another `.any()` would hide the problem. Which age should count?
+
+#### Another suspect: a missing field
+
+Compare two weather responses in Variables, adapted from Aliona Matveeva's [A Guide to Debugging Python Code](https://medium.com/@yellalena/a-guide-to-debugging-python-code-and-why-you-should-learn-it-ae30d20419b7).
+
+| Expected key | New York | Marrakech |
+| --- | --- | --- |
+| `city_id` | `id` | `id` |
+| `weather` | `weather_type` | Absent |
+
+Renaming recovers both IDs and New York's weather. Making `weather` optional alone would discard New York's observation. How should the program handle Marrakech?
 
 ### Debugging Notebooks in VS Code
 
 ![XKCD: Debugger](media/xkcd_debugger.png)
 
-- Click the debug icon on the cell; set breakpoints inside.
-- **Restart kernel** before Run All after debugging.
+Choose **Debug Cell** beside the cell's Run button. Breakpoints and Watch work inside the cell.
 
 ![Debug notebook cell](media/debug_cell.png)
 
-#### Reference: Notebook debugging steps
+Save the failing headers and call, then **Restart Kernel** and **Run All**.
 
-| Step                | Purpose                        |
-| ------------------- | ------------------------------ |
-| Debug cell button   | Start a notebook debug session |
-| Breakpoints in cell | Pause where needed             |
-| Restart kernel      | Clear state after debugging    |
+[![A timer reboots a crashing server daily while the underlying problem goes undiagnosed.](media/xkcd_1495.png)](https://xkcd.com/1495/)
 
-### Debugging checklist for messy data
-
-![XKCD: Existential Bug Reports](media/xkcd_existential_bug_reports.png)
-
-- Reproduce with the smallest failing fixture.
-- Check assumptions (types, units, nulls) before changing code.
-- Add assertions/logging near the failure and rerun.
-- Write a test to prevent regression.
-
-#### Reference: Debugging checklist
-
-| Step      | Goal                            |
-| --------- | ------------------------------- |
-| Reproduce | Confirm the failure             |
-| Minimize  | Small fixture for fast loops    |
-| Guard     | Assertions/logging close to bug |
-| Test      | Lock in the fix with pytest     |
+The notebook runs after a restart. Which evidence just disappeared? Can you reproduce the error in a fresh kernel?
 
 ### Tests to lock in fixes
 
-- Save failing fixtures and add tiny tests so bugs stay fixed.
-- Prefer small, deterministic inputs; avoid brittle expectations.
+#### Find the smallest failure
 
-#### Code Snippet: Column validation helper
+Andreas Zeller's [manual input reduction](https://www.debuggingbook.org/html/DeltaDebugger.html#Manual-Input-Reduction) isolates the failure. Testing just the names requires zero patient records.
+
+| Headers to try | Duplicate after cleaning? |
+| --- | --- |
+| `Age, patient_id, site, age` | Yes |
+| `Age, patient_id` | No |
+| `site, age` | No |
+| `Age, age` | Yes |
+
+Each half passes. Removing the middle columns preserves the failure.
+
+#### Code Snippet: Reject a collision before changing the table
 
 ```python
-def has_required_columns(df: pd.DataFrame, required: list[str]) -> bool:
-    """Check if DataFrame contains all required columns."""
-    # Reminder: all() returns True only if all elements are True
+def clean_headers(headers):
+    originals = {}
+    for header in headers:
+        name = normalize_column_name(header)
+        if name in originals:
+            pair = f"{originals[name]!r} and {header!r}"
+            raise ValueError(f"Duplicate name {name!r} from {pair}")
+        originals[name] = header
+    return list(originals)
+```
+
+The dictionary preserves insertion order. With `df.columns = clean_headers(df.columns)`, a collision stops the assignment before any header changes.
+
+```text
+ValueError: Duplicate name 'age' from 'Age' and 'age'
+```
+
+#### Code Snippet: Test the cause
+
+```python
+def test_clean_headers():
+    assert clean_headers(["Patient ID", "Age"]) == ["patient_id", "age"]
+    with pytest.raises(ValueError, match="Duplicate name.*Age.*age"):
+        clean_headers(["Age", "age"])
+```
+
+The original pandas crash also raised `ValueError`. Only the new message identifies both headers.
+
+#### Code Snippet: Test a Boolean helper
+
+```python
+def has_required_columns(df, required):
     return all(col in df.columns for col in required)
 
-# Use the helper to check before processing
-required = ["patient_id", "height_cm", "weight_kg", "age", "sex"]
-
-# Raise an error if columns are missing
-if not has_required_columns(df, required):
-    # Find which columns are missing for the error message
-    missing = [col for col in required if col not in df.columns]
-    raise ValueError(f"Missing required columns: {missing}")
-```
-
-#### Code Snippet: Test column validation
-
-```python
-import pytest
-
 def test_detects_missing_height_column():
-    """Ensure column check catches missing height_cm in fixture."""
-    from your_module import has_required_columns
-
-    fixture = Path("01/demo/data/patient_intake_missing_height.csv")
-    df = pd.read_csv(fixture)
     required = ["patient_id", "height_cm", "weight_kg", "age", "sex"]
-
-    # Should return False because height_cm is missing
-    assert has_required_columns(df, required) is False
+    complete = pd.DataFrame(columns=required)
+    assert has_required_columns(complete, required)
+    missing = complete.drop(columns="height_cm")
+    assert not has_required_columns(missing, required)
 ```
+
+Only `height_cm` changes. The first assertion catches a helper that always returns `False`.
 
 ### Rubber ducking
 
 Rubber ducking is still undefeated for finding your own bugs.
 
-![](media/ducky.jpg)
+[![A programmer asks why his code won't compile. The rubber duck answers.](media/rubber-ducky.png)](https://www.smbc-comics.com/comic/the-rubber-duck-method)
 
-## LIVE DEMO
+Explain it to [Zach Weinersmith's duck](https://www.smbc-comics.com/comic/the-rubber-duck-method). How did two perfectly good column names become a problem?
+
+## LIVE DEMO!!!
+
+[VS Code debugging walkthrough](https://github.com/christopherseaman/datasci_223/blob/26-review/01/demo/vscode_debug_walkthrough.md) · [Broken report in Colab](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/01/demo/03b_buggy_analysis.ipynb) · [Repaired report in Colab](https://colab.research.google.com/github/christopherseaman/datasci_223/blob/26-review/01/demo/03c_fixed_analysis.ipynb)
