@@ -2,6 +2,7 @@
 
 ## Links & Self-Guided Review
 
+- [A Debugging Manifesto (PDF)](media/Debugging-Manifesto.pdf) by @omarieclaire, @b0rk and @innerloop.press
 - [The Debugging Book](https://www.debuggingbook.org/) by Andreas Zeller
 - [Debugging Python in VS Code](https://code.visualstudio.com/docs/python/debugging)
 - [Ruff](https://docs.astral.sh/ruff/) and [pytest](https://docs.pytest.org/en/stable/getting-started.html)
