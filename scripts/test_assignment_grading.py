@@ -35,9 +35,17 @@ class AssignmentGradingTest(unittest.TestCase):
                 if week == "01":
                     for name in (".python-version", "pyproject.toml", "uv.lock", "draft_queue.csv", "config.yaml"):
                         self.assertTrue((export / name).is_file(), name)
-                    self.assertEqual([p.name for p in export.glob("*.ipynb")], ["MYSTERY.ipynb"])
-                    for name in ("run_evidence.md", "batch_audit.csv", "cutoff_summary.csv",
-                                 "review_queue.csv", "corrections.csv"):
+                    self.assertEqual([p.name for p in export.glob("*.ipynb")], ["follow_up.ipynb"])
+                    notebook = json.loads((export / "follow_up.ipynb").read_text())
+                    for cell in notebook["cells"]:
+                        if cell["cell_type"] == "code":
+                            self.assertEqual(cell["outputs"], [])
+                            self.assertIsNone(cell["execution_count"])
+                    for name in ("intake.py", "follow_up.md"):
+                        self.assertEqual((export / name).read_bytes(), (ROOT / entry["source"] / name).read_bytes())
+                    for name in ("01_process_email.py", "03a_debug_script.py", "MYSTERY.md", "run_evidence.md",
+                                 "intake.log", "batch_audit.csv", "cutoff_summary.csv", "review_queue.csv",
+                                 "corrections.csv"):
                         self.assertFalse((export / name).exists(), name)
                 else:
                     self.assertTrue((export / "requirements.txt").is_file())

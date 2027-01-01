@@ -35,7 +35,7 @@ AUDIT_COLUMNS = ("source", "decision", "field", "reason", "invalid_rows", "held_
 BATCHES = {
     "patient_intake.csv": ("release", "", "ok", 0, 0),
     "patient_intake_missing_height.csv": ("hold", "height_cm", "missing_column", "", 8),
-    "patient_intake_bad_values.csv": ("hold", "age", "out_of_bounds", 3, 12),
+    "patient_intake_bad_values.csv": ("hold", "age", "out_of_bounds", 4, 12),
 }
 CUTOFFS = {30: 14, 28: 20}
 
@@ -81,10 +81,30 @@ def _number(value: str) -> float | None:
     return number if math.isfinite(number) else None
 
 
-def _check_email(root: Path) -> None:
-    value = _artifact(root, "processed_email.txt").read_text(encoding="utf-8-sig").strip()
-    if not re.fullmatch(r"[0-9a-fA-F]{64}", value):
-        raise ValueError("Run 01_process_email.py to create a 64-character hexadecimal value.")
+def _check_log(root: Path) -> None:
+    loaded, warned = set(), set()
+    with _artifact(root, "intake.log").open(encoding="utf-8-sig") as log:
+        for line in log:
+            if re.search(r"\bp\d{3}\b", line, re.IGNORECASE):
+                raise ValueError("intake.log: remove patient IDs from logging calls and regenerate the log.")
+            level, _, message = line.lower().partition(":")
+            # Match whole names and counts so 150 cannot satisfy a check for 50.
+            words = set(re.findall(r"[+-]?\w+(?:[.-]\w+)*", message))
+            sources = words.intersection(BATCHES)
+            if len(sources) != 1:
+                continue
+            source = sources.pop()
+            _, field, _, _, held = BATCHES[source]
+            if level.strip() == "info" and str(held or len(INTAKE)) in words:
+                loaded.add(source)
+            if level.strip() == "warning" and field in words:
+                warned.add(source)
+
+    for source, (_, field, _, _, _) in BATCHES.items():
+        if source not in loaded:
+            raise ValueError(f"intake.log: include {source} and its row count on one INFO line.")
+        if field and source not in warned:
+            raise ValueError(f"intake.log: include {source} and its first failing field on one WARNING line.")
 
 
 def _check_batches(root: Path) -> None:
@@ -199,7 +219,7 @@ def run_checks(submission_dir: Path) -> list[tuple[str, str | None]]:
     """Return one (check name, problem or None) pair for every course check."""
     root = Path(submission_dir)
     results = [
-        ("setup: processed email", _result(_check_email, root)),
+        ("intake log: loads and warnings", _result(_check_log, root)),
         ("batch audit: release decisions", _result(_check_batches, root)),
         ("cutoff summary: rounded BMI counts", _result(_check_cutoffs, root)),
     ]

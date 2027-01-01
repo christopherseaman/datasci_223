@@ -17,4 +17,4 @@ bounds:
     min: 0
     max: 110
 
-report_cutoffs: [30, 28]
+report_cutoffs: [30]
